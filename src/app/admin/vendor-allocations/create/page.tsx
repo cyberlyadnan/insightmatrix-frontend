@@ -34,6 +34,12 @@ export default function CreateVendorAllocationPage() {
     queryFn: () => listPanelSurveys({ pageSize: 1000, source: "sherpa" }),
   });
 
+  // Also fetch GoWebSurveys surveys explicitly so GoWeb filter always has the full GoWeb catalog
+  const { data: gowebSurveysData, isLoading: gowebLoading } = useQuery({
+    queryKey: queryKeys.panelSurveys.list({ pageSize: 1000, source: "goweb" }),
+    queryFn: () => listPanelSurveys({ pageSize: 1000, source: "goweb" }),
+  });
+
   // Fetch all vendors without status filtering so admin can select any vendor
   const { data: vendorsData, isLoading: vendorsLoading } = useQuery({
     queryKey: queryKeys.vendors.list({ pageSize: 500 }),
@@ -48,8 +54,11 @@ export default function CreateVendorAllocationPage() {
     for (const s of sherpaSurveysData?.items ?? []) {
       map.set(s.id, s);
     }
+    for (const s of gowebSurveysData?.items ?? []) {
+      map.set(s.id, s);
+    }
     return Array.from(map.values());
-  }, [surveysData?.items, sherpaSurveysData?.items]);
+  }, [surveysData?.items, sherpaSurveysData?.items, gowebSurveysData?.items]);
 
   const createBatchMut = useMutation({
     mutationFn: async (payloads: Parameters<typeof createVendorAllocation>[0][]) => {
@@ -78,7 +87,7 @@ export default function CreateVendorAllocationPage() {
   });
 
   const vendors = vendorsData?.items ?? [];
-  const loading = surveysLoading || sherpaLoading || vendorsLoading;
+  const loading = surveysLoading || sherpaLoading || gowebLoading || vendorsLoading;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 text-gray-900 pb-16">

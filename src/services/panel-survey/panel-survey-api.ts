@@ -191,7 +191,7 @@ export async function listPanelSurveys(params?: {
   pageSize?: number;
   search?: string;
   providerId?: string;
-  source?: "all" | "sherpa" | "other";
+  source?: "all" | "sherpa" | "goweb" | "other";
   country?: string;
   surveyStatus?: PanelSurveyStatus | "";
   surveyAudience?: PanelSurveyAudience | "";

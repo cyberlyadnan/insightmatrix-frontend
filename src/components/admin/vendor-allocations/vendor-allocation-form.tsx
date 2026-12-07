@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Layers, Shield, Sparkles, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Globe,
+  Layers,
+  Shield,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import type { CreateVendorAllocationPayload } from "@/services/vendor-allocation/vendor-allocation-api";
 import { FormActionBar, getFormSubmitIntent } from "@/components/crm/form-action-bar";
 import { ROUTES } from "@/constants/routes";
@@ -9,6 +17,7 @@ import { cn } from "@/lib/utils";
 import type { PanelSurvey } from "@/services/panel-survey/panel-survey-api";
 import type { Vendor } from "@/types/vendor";
 import {
+  isGoWebSurvey,
   isSurveySherpaSurvey,
   SurveySearchSelect,
   type SurveySourceFilter,
@@ -83,7 +92,8 @@ export function VendorAllocationForm({
   }>({});
 
   const sherpaSurveysCount = useMemo(() => surveys.filter(isSurveySherpaSurvey).length, [surveys]);
-  const otherSurveysCount = surveys.length - sherpaSurveysCount;
+  const gowebSurveysCount = useMemo(() => surveys.filter(isGoWebSurvey).length, [surveys]);
+  const otherSurveysCount = surveys.length - sherpaSurveysCount - gowebSurveysCount;
 
   const selectedSurveys = useMemo(
     () => surveys.filter((s) => values.panelSurveyIds.includes(s.id)),
@@ -200,7 +210,7 @@ export function VendorAllocationForm({
                 Survey Source Filter
               </span>
               <span className="text-[11px] text-slate-500">
-                Apply SurveySherpa filter to pick strictly from imported Sherpa studies
+                Apply a provider filter to pick strictly from imported Sherpa or GoWeb studies
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -253,6 +263,30 @@ export function VendorAllocationForm({
 
               <button
                 type="button"
+                onClick={() => setSourceFilter("goweb")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all border",
+                  sourceFilter === "goweb"
+                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                    : "bg-blue-50/80 text-blue-700 border-blue-200 hover:bg-blue-100"
+                )}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>GoWebSurveys Only</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold",
+                    sourceFilter === "goweb"
+                      ? "bg-blue-500 text-white"
+                      : "bg-blue-100 text-blue-800"
+                  )}
+                >
+                  {gowebSurveysCount}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setSourceFilter("other")}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all border",
@@ -286,7 +320,9 @@ export function VendorAllocationForm({
             <span className="text-xs text-indigo-600 font-medium">
               {sourceFilter === "sherpa"
                 ? "Showing SurveySherpa surveys only · Multi-selection enabled"
-                : "Multi-selection enabled (select multiple surveys at once)"}
+                : sourceFilter === "goweb"
+                  ? "Showing GoWebSurveys surveys only · Multi-selection enabled"
+                  : "Multi-selection enabled (select multiple surveys at once)"}
             </span>
           </div>
           <SurveySearchSelect

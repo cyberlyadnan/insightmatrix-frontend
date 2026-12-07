@@ -145,7 +145,7 @@ export default function AdminPanelSurveysPage() {
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [providerId, setProviderId] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<"all" | "sherpa" | "other">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "sherpa" | "goweb" | "other">("all");
   const [country, setCountry] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | PanelSurveyStatus>("");
   const [audienceFilter, setAudienceFilter] = useState<"" | PanelSurveyAudience>("");
@@ -412,13 +412,14 @@ export default function AdminPanelSurveysPage() {
                 <CustomDropdown
                   value={sourceFilter}
                   onChange={(e) => {
-                    setSourceFilter(e.target.value as "all" | "sherpa" | "other");
+                    setSourceFilter(e.target.value as "all" | "sherpa" | "goweb" | "other");
                     setPage(1);
                   }}
                   className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
                 >
                   <option value="all">All Sources</option>
                   <option value="sherpa">SurveySherpa Only</option>
+                  <option value="goweb">GoWebSurveys Only</option>
                   <option value="other">Direct / Other Providers</option>
                 </CustomDropdown>
               </div>

@@ -1,0 +1,211 @@
+import { apiClient } from "@/services/api";
+
+export type GoWebStatusResponse = {
+  connected: boolean;
+  validKey: boolean;
+  message: string;
+  countryCount: number;
+  languageCount: number;
+  surveyCount: number;
+  baseUrl: string;
+  payloadId: string;
+  hasKeyConfigured: boolean;
+};
+
+export type GoWebRemoteSurvey = {
+  surveyID: string;
+  surveyIDNum: number;
+  surveyName: string;
+  parentID?: string;
+  clientID?: string;
+  surveyCPI: string | number;
+  cpiNum: number;
+  surveyTargetCount: string | number;
+  targetCountNum: number;
+  LOI: string | number;
+  loiNum: number;
+  IR: string | number;
+  irNum: number;
+  countrieISOcode: string;
+  languageCode?: string;
+  languageCountryCode?: string;
+  projectSupportedDevice?: string;
+  studyType?: string;
+  projectBrief?: string;
+  remoteStatusCode?: string;
+  remoteStatusLabel?: string;
+  liveRemainingQuota?: number;
+  quotaCount?: number;
+  isImported: boolean;
+  localSurveyId?: string;
+  localStatus?: string;
+  localRemainingQuota?: number;
+  localExternalSurveyUrl?: string;
+};
+
+export type GoWebNormalizedQualification = {
+  questionKey: string;
+  questionTitle: string;
+  type: "range" | "options";
+  options: string[];
+  ranges?: Array<{ min: string | number; max: string | number }>;
+};
+
+export type GoWebNormalizedQuotaGroup = {
+  quotaId: string;
+  label: string;
+  remainingQuota: number;
+  conditions: Array<{
+    questionKey: string;
+    answerKey?: string;
+    text: string;
+  }>;
+};
+
+export type GoWebSurveyFullDetails = {
+  survey: GoWebRemoteSurvey;
+  qualifications: GoWebNormalizedQualification[];
+  quotas: GoWebNormalizedQuotaGroup[];
+  registeredEntryUrl?: string | null;
+};
+
+export type GoWebRegisterResponse = {
+  surveyID: string | number;
+  surveyStatus?: string;
+  SurveyEntryUrl: string;
+  surveyTargetCount?: string | number;
+  surveyCPI?: string | number;
+  callbackLinks: {
+    SuccessLink: string;
+    disQualifiedLink: string;
+    TermLink: string;
+    OverQuotaLink: string;
+  };
+};
+
+export type GoWebReconcileResponse = {
+  TotalRecords: number;
+  PONumber?: string;
+  records: Array<{
+    surveyID: number | string;
+    pid: string;
+    cpc: string | number;
+    isRejected: number;
+  }>;
+};
+
+export const goWebSurveysApi = {
+  async getStatus(): Promise<GoWebStatusResponse> {
+    const res = await apiClient.get<{ data: GoWebStatusResponse }>("/gowebsurveys/status");
+    return res.data.data;
+  },
+
+  async updateCredentials(payload: {
+    apiKey: string;
+    payloadId: string;
+    baseUrl?: string;
+  }): Promise<GoWebStatusResponse> {
+    const res = await apiClient.post<{ data: GoWebStatusResponse }>(
+      "/gowebsurveys/credentials",
+      payload
+    );
+    return res.data.data;
+  },
+
+  async getRemoteSurveys(): Promise<{
+    surveys: GoWebRemoteSurvey[];
+    countries: Array<{ code: string; name: string }>;
+    requiresValidKey?: boolean;
+  }> {
+    const res = await apiClient.get<{
+      data: {
+        surveys: GoWebRemoteSurvey[];
+        countries: Array<{ code: string; name: string }>;
+        requiresValidKey?: boolean;
+      };
+    }>("/gowebsurveys/surveys");
+    return res.data.data;
+  },
+
+  async getSurveyDetails(surveyId: string | number): Promise<GoWebSurveyFullDetails> {
+    const res = await apiClient.get<{ data: GoWebSurveyFullDetails }>(
+      `/gowebsurveys/surveys/${surveyId}`
+    );
+    return res.data.data;
+  },
+
+  async syncQuotaStatus(surveyId: string | number): Promise<{
+    quotas: GoWebNormalizedQuotaGroup[];
+    updated: boolean;
+  }> {
+    const res = await apiClient.get<{
+      data: { quotas: GoWebNormalizedQuotaGroup[]; updated: boolean };
+    }>(`/gowebsurveys/surveys/${surveyId}/quotas`);
+    return res.data.data;
+  },
+
+  async registerEntryLink(
+    surveyId: string | number,
+    options?: { callbackOrigin?: string; useStaticLink?: 0 | 1 }
+  ): Promise<GoWebRegisterResponse> {
+    const res = await apiClient.post<{ data: GoWebRegisterResponse }>(
+      `/gowebsurveys/surveys/${surveyId}/register`,
+      options ?? {}
+    );
+    return res.data.data;
+  },
+
+  async getReconcileList(surveyId: string | number): Promise<GoWebReconcileResponse> {
+    const res = await apiClient.get<{ data: GoWebReconcileResponse }>(
+      `/gowebsurveys/surveys/${surveyId}/reconcile`
+    );
+    return res.data.data;
+  },
+
+  async importSurvey(
+    surveyId: string | number,
+    options?: {
+      autoActivate?: boolean;
+      defaultStatus?: string;
+      surveyAudience?: string;
+      callbackOrigin?: string;
+    }
+  ): Promise<{ survey: unknown; isNew: boolean; entryUrl: string }> {
+    const res = await apiClient.post<{
+      data: { survey: unknown; isNew: boolean; entryUrl: string };
+    }>(`/gowebsurveys/surveys/${surveyId}/import`, {
+      surveyAudience: "internal",
+      ...options,
+    });
+    return res.data.data;
+  },
+
+  async syncAll(options?: {
+    autoActivate?: boolean;
+    syncQualifications?: boolean;
+    defaultStatus?: string;
+    surveyAudience?: string;
+    callbackOrigin?: string;
+  }): Promise<{
+    totalRemote: number;
+    created: number;
+    updated: number;
+    failed: number;
+    errors: string[];
+  }> {
+    const res = await apiClient.post<{
+      data: {
+        totalRemote: number;
+        created: number;
+        updated: number;
+        failed: number;
+        errors: string[];
+      };
+    }>("/gowebsurveys/sync", {
+      surveyAudience: "internal",
+      syncQualifications: true,
+      ...options,
+    });
+    return res.data.data;
+  },
+};

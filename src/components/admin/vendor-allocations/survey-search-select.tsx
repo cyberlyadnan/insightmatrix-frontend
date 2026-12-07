@@ -18,13 +18,20 @@ import { cn } from "@/lib/utils";
 import type { PanelSurvey } from "@/services/panel-survey/panel-survey-api";
 
 export type SurveyItem = PanelSurvey;
-export type SurveySourceFilter = "all" | "sherpa" | "other";
+export type SurveySourceFilter = "all" | "sherpa" | "goweb" | "other";
 
 export function isSurveySherpaSurvey(survey: SurveyItem): boolean {
   const code = (survey.provider?.companyCode ?? "").trim().toUpperCase();
   const name = (survey.provider?.companyName ?? "").trim().toLowerCase();
   const surveyCode = (survey.surveyCode ?? "").trim().toUpperCase();
   return code === "SURVEYSHERPA" || name.includes("sherpa") || surveyCode.startsWith("SS-");
+}
+
+export function isGoWebSurvey(survey: SurveyItem): boolean {
+  const code = (survey.provider?.companyCode ?? "").trim().toUpperCase();
+  const name = (survey.provider?.companyName ?? "").trim().toLowerCase();
+  const surveyCode = (survey.surveyCode ?? "").trim().toUpperCase();
+  return code === "GOWEB" || name.includes("goweb") || surveyCode.startsWith("GWS-");
 }
 
 type SurveySearchSelectProps = {
@@ -144,18 +151,22 @@ export function SurveySearchSelect({
     }
   }, [open]);
 
-  // Surveys filtered by source (All / Sherpa Only / Other)
+  // Surveys filtered by source (All / Sherpa Only / GoWeb Only / Other)
   const sourceFilteredSurveys = useMemo(() => {
     if (sourceFilter === "sherpa") {
       return surveys.filter(isSurveySherpaSurvey);
     }
+    if (sourceFilter === "goweb") {
+      return surveys.filter(isGoWebSurvey);
+    }
     if (sourceFilter === "other") {
-      return surveys.filter((s) => !isSurveySherpaSurvey(s));
+      return surveys.filter((s) => !isSurveySherpaSurvey(s) && !isGoWebSurvey(s));
     }
     return surveys;
   }, [surveys, sourceFilter]);
 
   const sherpaCount = useMemo(() => surveys.filter(isSurveySherpaSurvey).length, [surveys]);
+  const gowebCount = useMemo(() => surveys.filter(isGoWebSurvey).length, [surveys]);
 
   // Unique status counts (scoped to current source filter)
   const statusCounts = useMemo(() => {
@@ -312,9 +323,11 @@ export function SurveySearchSelect({
               <span>
                 {sourceFilter === "sherpa"
                   ? `Select SurveySherpa surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
-                  : sourceFilter === "other"
-                    ? `Select direct/other surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
-                    : `Select surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`}
+                  : sourceFilter === "goweb"
+                    ? `Select GoWebSurveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
+                    : sourceFilter === "other"
+                      ? `Select direct/other surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
+                      : `Select surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`}
               </span>
             </div>
             <ChevronDown
@@ -386,6 +399,29 @@ export function SurveySearchSelect({
                     )}
                   >
                     {sherpaCount}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSourceFilter(sourceFilter === "goweb" ? "all" : "goweb")}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg font-semibold transition whitespace-nowrap flex items-center gap-1.5 text-xs border",
+                    sourceFilter === "goweb"
+                      ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                      : "bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100"
+                  )}
+                >
+                  <Globe className="h-3 w-3" />
+                  <span>GoWeb Only</span>
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.2 rounded-full text-[10px] font-bold",
+                      sourceFilter === "goweb"
+                        ? "bg-blue-500 text-white"
+                        : "bg-blue-100 text-blue-700"
+                    )}
+                  >
+                    {gowebCount}
                   </span>
                 </button>
                 <span className="h-4 w-px bg-gray-200 mx-0.5" />
@@ -533,6 +569,11 @@ export function SurveySearchSelect({
                       <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
                         <Sparkles className="h-3 w-3 text-indigo-500 shrink-0" />
                         <span>SurveySherpa</span>
+                      </span>
+                    ) : isGoWebSurvey(survey) ? (
+                      <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        <Globe className="h-3 w-3 text-blue-500 shrink-0" />
+                        <span>GoWebSurveys</span>
                       </span>
                     ) : (
                       <span className="text-xs text-gray-500 shrink-0 inline-flex items-center gap-1 font-medium max-w-[140px] truncate">

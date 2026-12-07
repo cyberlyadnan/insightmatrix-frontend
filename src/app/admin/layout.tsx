@@ -31,6 +31,7 @@ import {
   Layers,
   Mail,
   Zap,
+  Globe,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -77,6 +78,13 @@ const sidebarSections: SidebarSection[] = [
         href: "/admin/surveysherpa",
         badge: "API",
         badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+      },
+      {
+        name: "GoWebSurveys",
+        icon: Globe,
+        href: "/admin/gowebsurveys",
+        badge: "API",
+        badgeColor: "bg-blue-500/20 text-blue-300 border-blue-500/30",
       },
       { name: "Vendors", icon: Store, href: "/admin/vendors" },
       { name: "Vendor Allocations", icon: Share2, href: "/admin/vendor-allocations" },

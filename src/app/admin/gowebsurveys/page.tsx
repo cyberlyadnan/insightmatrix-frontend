@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -106,6 +107,7 @@ export default function GoWebSurveysAdminPage() {
   const [importFilter, setImportFilter] = useState<"all" | "imported" | "not_imported">("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [selectedSurveyIds, setSelectedSurveyIds] = useState<string[]>([]);
   const [showConfig, setShowConfig] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
@@ -187,9 +189,9 @@ export default function GoWebSurveysAdminPage() {
     },
   });
 
-  const syncAllMutation = useMutation({
-    mutationFn: () =>
-      goWebSurveysApi.syncAll({
+  const importSelectedMutation = useMutation({
+    mutationFn: (surveyIds: string[]) =>
+      goWebSurveysApi.importSelected(surveyIds, {
         autoActivate: true,
         syncQualifications: true,
         surveyAudience: "internal",
@@ -197,15 +199,32 @@ export default function GoWebSurveysAdminPage() {
       }),
     onSuccess: (res) => {
       toast.success(
-        `Sync complete: ${res.created} created, ${res.updated} updated${
+        `Imported selected: ${res.created} created, ${res.updated} updated${
           res.failed ? `, ${res.failed} failed` : ""
         }.`
       );
+      setSelectedSurveyIds([]);
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
     },
     onError: (err: unknown) => {
-      toast.error(getErrorMessage(err, "Sync failed"));
+      toast.error(getErrorMessage(err, "Failed to import selected surveys"));
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (surveyId: string | number) => goWebSurveysApi.removeImportedSurvey(surveyId),
+    onSuccess: (res, surveyId) => {
+      if (res.removed) {
+        toast.success(`Removed GoWebSurveys #${surveyId} from platform catalog.`);
+      } else {
+        toast.info(`Survey #${surveyId} was already removed.`);
+      }
+      queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to remove imported survey"));
     },
   });
 
@@ -337,6 +356,29 @@ export default function GoWebSurveysAdminPage() {
     return filteredSurveys.slice(start, start + pageSize);
   }, [filteredSurveys, safePage, pageSize]);
 
+  const unimportedPageIds = useMemo(
+    () => paginatedSurveys.filter((s) => !s.isImported).map((s) => String(s.surveyID)),
+    [paginatedSurveys]
+  );
+
+  const allUnimportedOnPageSelected =
+    unimportedPageIds.length > 0 && unimportedPageIds.every((id) => selectedSurveyIds.includes(id));
+
+  const toggleSelectSurvey = (surveyId: string) => {
+    setSelectedSurveyIds((prev) =>
+      prev.includes(surveyId) ? prev.filter((id) => id !== surveyId) : [...prev, surveyId]
+    );
+  };
+
+  const toggleSelectPage = () => {
+    if (allUnimportedOnPageSelected) {
+      const pageSet = new Set(unimportedPageIds);
+      setSelectedSurveyIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedSurveyIds((prev) => Array.from(new Set([...prev, ...unimportedPageIds])));
+    }
+  };
+
   const totalRemote = remoteData?.surveys?.length || 0;
   const totalImported = remoteData?.surveys?.filter((s) => Boolean(s.isImported)).length || 0;
   const avgCpi =
@@ -421,18 +463,33 @@ export default function GoWebSurveysAdminPage() {
               <span>Refresh</span>
             </button>
 
+            {selectedSurveyIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedSurveyIds([])}
+                className="inline-flex h-10 px-3 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-600 hover:bg-gray-50 shadow-sm items-center transition-all"
+              >
+                Clear ({selectedSurveyIds.length})
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => syncAllMutation.mutate()}
-              disabled={syncAllMutation.isPending || isSurveysLoading}
+              onClick={() => importSelectedMutation.mutate(selectedSurveyIds)}
+              disabled={selectedSurveyIds.length === 0 || importSelectedMutation.isPending}
               className="inline-flex h-10 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-xs font-black text-white hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 items-center gap-2 transition-all disabled:opacity-50"
+              title="Select surveys using checkboxes below to manually import them"
             >
-              {syncAllMutation.isPending ? (
+              {importSelectedMutation.isPending ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              <span>Sync All to Platform</span>
+              <span>
+                {selectedSurveyIds.length > 0
+                  ? `Import Selected (${selectedSurveyIds.length})`
+                  : "Select Surveys to Import"}
+              </span>
             </button>
           </div>
         }
@@ -772,6 +829,16 @@ export default function GoWebSurveysAdminPage() {
           <table className="w-full min-w-[960px] text-left text-xs text-slate-800">
             <thead className="bg-[#091428] text-white">
               <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
+                <th className="py-2.5 px-3 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all unimported surveys on this page"
+                    checked={allUnimportedOnPageSelected}
+                    disabled={unimportedPageIds.length === 0}
+                    onChange={toggleSelectPage}
+                    className="h-3.5 w-3.5 rounded border-slate-500 accent-blue-500 cursor-pointer disabled:opacity-40"
+                  />
+                </th>
                 <th className="py-2.5 px-3">Survey ID</th>
                 <th className="py-2.5 px-3">Campaign / Brief</th>
                 <th className="py-2.5 px-3">Country & Lang</th>
@@ -786,7 +853,7 @@ export default function GoWebSurveysAdminPage() {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isSurveysLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-500">
+                  <td colSpan={10} className="py-12 text-center text-gray-500">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-600 mb-2" />
                     <p className="text-sm font-bold text-gray-800">
                       Connecting to GoWebSurveys exchange…
@@ -798,7 +865,7 @@ export default function GoWebSurveysAdminPage() {
                 </tr>
               ) : isSurveysError ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-500">
+                  <td colSpan={10} className="py-12 text-center text-gray-500">
                     <div className="max-w-md mx-auto space-y-2.5 p-4 bg-rose-50/70 rounded-2xl border border-rose-200/80">
                       <p className="text-sm font-bold text-rose-900">
                         Failed to reach GoWebSurveys inventory
@@ -822,7 +889,7 @@ export default function GoWebSurveysAdminPage() {
                 </tr>
               ) : filteredSurveys.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-500">
+                  <td colSpan={10} className="py-12 text-center text-gray-500">
                     {remoteData?.requiresValidKey ? (
                       <div className="max-w-md mx-auto space-y-3 p-4 bg-amber-50/60 rounded-2xl border border-amber-200/70">
                         <Key className="mx-auto h-8 w-8 text-amber-500" />
@@ -861,6 +928,17 @@ export default function GoWebSurveysAdminPage() {
               ) : (
                 paginatedSurveys.map((survey) => (
                   <tr key={survey.surveyID} className="hover:bg-slate-50/80 transition-colors">
+                    {/* Manual Selection Checkbox */}
+                    <td className="py-2.5 px-3 text-center align-middle">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select GoWebSurveys #${survey.surveyID}`}
+                        disabled={Boolean(survey.isImported)}
+                        checked={selectedSurveyIds.includes(String(survey.surveyID))}
+                        onChange={() => toggleSelectSurvey(String(survey.surveyID))}
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-30"
+                      />
+                    </td>
                     {/* Survey ID */}
                     <td className="py-2.5 px-3 font-mono text-xs font-bold text-slate-800 whitespace-nowrap align-middle">
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 border border-slate-200">
@@ -973,13 +1051,24 @@ export default function GoWebSurveysAdminPage() {
                         </button>
 
                         {survey.isImported ? (
-                          <Link
-                            href={`/admin/surveys/${survey.localSurveyId}`}
-                            className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-xs transition-colors"
-                          >
-                            <span>Manage</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </Link>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => removeMutation.mutate(survey.surveyID)}
+                              disabled={removeMutation.isPending}
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 shadow-xs transition-colors disabled:opacity-50"
+                              title="Remove from IMX Platform Catalog"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                            <Link
+                              href={`/admin/surveys/${survey.localSurveyId}`}
+                              className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-xs transition-colors"
+                            >
+                              <span>Manage</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -1024,11 +1113,23 @@ export default function GoWebSurveysAdminPage() {
                 className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-[10px] font-bold text-gray-500">
-                      #{survey.surveyID} · {formatCountryName(survey.countrieISOcode)}
-                    </span>
-                    <h4 className="font-bold text-gray-900 text-sm mt-0.5">{survey.surveyName}</h4>
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select GoWebSurveys #${survey.surveyID}`}
+                      disabled={Boolean(survey.isImported)}
+                      checked={selectedSurveyIds.includes(String(survey.surveyID))}
+                      onChange={() => toggleSelectSurvey(String(survey.surveyID))}
+                      className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-30 shrink-0"
+                    />
+                    <div>
+                      <span className="font-mono text-[10px] font-bold text-gray-500">
+                        #{survey.surveyID} · {formatCountryName(survey.countrieISOcode)}
+                      </span>
+                      <h4 className="font-bold text-gray-900 text-sm mt-0.5">
+                        {survey.surveyName}
+                      </h4>
+                    </div>
                   </div>
                   {survey.isImported ? (
                     <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">
@@ -1073,13 +1174,24 @@ export default function GoWebSurveysAdminPage() {
                   </button>
 
                   {survey.isImported ? (
-                    <Link
-                      href={`/admin/surveys/${survey.localSurveyId}`}
-                      className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
-                    >
-                      <span>Manage</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => removeMutation.mutate(survey.surveyID)}
+                        disabled={removeMutation.isPending}
+                        className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                      <Link
+                        href={`/admin/surveys/${survey.localSurveyId}`}
+                        className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
+                      >
+                        <span>Manage</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   ) : (
                     <button
                       type="button"

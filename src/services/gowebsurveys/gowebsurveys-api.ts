@@ -180,13 +180,16 @@ export const goWebSurveysApi = {
     return res.data.data;
   },
 
-  async syncAll(options?: {
-    autoActivate?: boolean;
-    syncQualifications?: boolean;
-    defaultStatus?: string;
-    surveyAudience?: string;
-    callbackOrigin?: string;
-  }): Promise<{
+  async importSelected(
+    surveyIds: Array<string | number>,
+    options?: {
+      autoActivate?: boolean;
+      syncQualifications?: boolean;
+      defaultStatus?: string;
+      surveyAudience?: string;
+      callbackOrigin?: string;
+    }
+  ): Promise<{
     totalRemote: number;
     created: number;
     updated: number;
@@ -202,14 +205,24 @@ export const goWebSurveysApi = {
         errors: string[];
       };
     }>(
-      "/gowebsurveys/sync",
+      "/gowebsurveys/import-selected",
       {
+        surveyIds,
         surveyAudience: "internal",
         syncQualifications: true,
         ...options,
       },
       { timeout: 300_000 }
     );
+    return res.data.data;
+  },
+
+  async removeImportedSurvey(
+    surveyId: string | number
+  ): Promise<{ removed: boolean; deletedAllocations: number }> {
+    const res = await apiClient.delete<{
+      data: { removed: boolean; deletedAllocations: number };
+    }>(`/gowebsurveys/surveys/${surveyId}/import`);
     return res.data.data;
   },
 };

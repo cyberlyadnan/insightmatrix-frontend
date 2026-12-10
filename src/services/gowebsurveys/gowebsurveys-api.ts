@@ -123,7 +123,7 @@ export const goWebSurveysApi = {
         countries: Array<{ code: string; name: string }>;
         requiresValidKey?: boolean;
       };
-    }>("/gowebsurveys/surveys");
+    }>("/gowebsurveys/surveys", { timeout: 60_000 });
     return res.data.data;
   },
 
@@ -201,11 +201,15 @@ export const goWebSurveysApi = {
         failed: number;
         errors: string[];
       };
-    }>("/gowebsurveys/sync", {
-      surveyAudience: "internal",
-      syncQualifications: true,
-      ...options,
-    });
+    }>(
+      "/gowebsurveys/sync",
+      {
+        surveyAudience: "internal",
+        syncQualifications: true,
+        ...options,
+      },
+      { timeout: 300_000 }
+    );
     return res.data.data;
   },
 };

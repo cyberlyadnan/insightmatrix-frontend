@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Coins,
   Copy,
@@ -102,11 +104,13 @@ export default function GoWebSurveysAdminPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCountry, setSelectedCountry] = useState<string>("all");
   const [importFilter, setImportFilter] = useState<"all" | "imported" | "not_imported">("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [showConfig, setShowConfig] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [payloadIdInput, setPayloadIdInput] = useState("2045");
-  const [baseUrlInput, setBaseUrlInput] = useState("https://staging.gowebsurveys.com");
+  const [baseUrlInput, setBaseUrlInput] = useState("https://api.gowebsurveys.com");
 
   const [selectedDetails, setSelectedDetails] = useState<GoWebSurveyFullDetails | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
@@ -126,16 +130,27 @@ export default function GoWebSurveysAdminPage() {
     queryKey: ["gowebsurveys", "status"],
     queryFn: () => goWebSurveysApi.getStatus(),
     staleTime: 60_000,
+    retry: 1,
   });
+
+  useEffect(() => {
+    if (!showConfig && statusData) {
+      if (statusData.payloadId) setPayloadIdInput(String(statusData.payloadId));
+      if (statusData.baseUrl) setBaseUrlInput(statusData.baseUrl);
+    }
+  }, [statusData, showConfig]);
 
   const {
     data: remoteData,
     isLoading: isSurveysLoading,
+    isError: isSurveysError,
+    error: surveysError,
     refetch: refetchSurveys,
   } = useQuery({
     queryKey: ["gowebsurveys", "surveys"],
     queryFn: () => goWebSurveysApi.getRemoteSurveys(),
     staleTime: 30_000,
+    retry: 1,
   });
 
   const credentialsMutation = useMutation({
@@ -310,6 +325,17 @@ export default function GoWebSurveysAdminPage() {
       return matchesSearch && matchesCountry && matchesImport;
     });
   }, [remoteData?.surveys, searchTerm, selectedCountry, importFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedCountry, importFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSurveys.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedSurveys = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredSurveys.slice(start, start + pageSize);
+  }, [filteredSurveys, safePage, pageSize]);
 
   const totalRemote = remoteData?.surveys?.length || 0;
   const totalImported = remoteData?.surveys?.filter((s) => Boolean(s.isImported)).length || 0;
@@ -503,7 +529,7 @@ export default function GoWebSurveysAdminPage() {
                 type="text"
                 value={baseUrlInput}
                 onChange={(e) => setBaseUrlInput(e.target.value)}
-                placeholder="https://staging.gowebsurveys.com"
+                placeholder="https://api.gowebsurveys.com"
                 className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-white text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 shadow-sm"
               />
             </div>
@@ -770,6 +796,30 @@ export default function GoWebSurveysAdminPage() {
                     </p>
                   </td>
                 </tr>
+              ) : isSurveysError ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-gray-500">
+                    <div className="max-w-md mx-auto space-y-2.5 p-4 bg-rose-50/70 rounded-2xl border border-rose-200/80">
+                      <p className="text-sm font-bold text-rose-900">
+                        Failed to reach GoWebSurveys inventory
+                      </p>
+                      <p className="text-xs text-rose-700">
+                        {getErrorMessage(
+                          surveysError,
+                          "Unable to fetch surveys from GoWebSurveys API."
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => refetchSurveys()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Retry</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
               ) : filteredSurveys.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-gray-500">
@@ -784,6 +834,19 @@ export default function GoWebSurveysAdminPage() {
                           ID.
                         </p>
                       </div>
+                    ) : totalRemote === 0 ? (
+                      <div className="py-6 max-w-md mx-auto">
+                        <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500 mb-2" />
+                        <p className="text-sm font-bold text-gray-800">
+                          Connected — 0 Active Surveys Available
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          GoWebSurveys exchange (
+                          {statusData?.baseUrl || "https://api.gowebsurveys.com"}) is authorized for
+                          Payload #{statusData?.payloadId || "2045"}, and currently has no live
+                          survey allocations ready to ingest.
+                        </p>
+                      </div>
                     ) : (
                       <div className="py-6">
                         <Layers className="mx-auto h-8 w-8 text-gray-300 mb-2" />
@@ -796,7 +859,7 @@ export default function GoWebSurveysAdminPage() {
                   </td>
                 </tr>
               ) : (
-                filteredSurveys.map((survey) => (
+                paginatedSurveys.map((survey) => (
                   <tr key={survey.surveyID} className="hover:bg-slate-50/80 transition-colors">
                     {/* Survey ID */}
                     <td className="py-2.5 px-3 font-mono text-xs font-bold text-slate-800 whitespace-nowrap align-middle">
@@ -944,10 +1007,18 @@ export default function GoWebSurveysAdminPage() {
               <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-600 mb-2" />
               <p className="text-xs">Loading surveys…</p>
             </div>
+          ) : isSurveysError ? (
+            <div className="py-8 text-center text-rose-600 text-xs font-semibold">
+              {getErrorMessage(surveysError, "Failed to reach GoWebSurveys inventory.")}
+            </div>
           ) : filteredSurveys.length === 0 ? (
-            <div className="py-8 text-center text-gray-400 text-xs">No surveys found</div>
+            <div className="py-8 text-center text-gray-500 text-xs">
+              {totalRemote === 0
+                ? "Connected — 0 active surveys currently available on GoWebSurveys."
+                : "No surveys found"}
+            </div>
           ) : (
-            filteredSurveys.map((survey) => (
+            paginatedSurveys.map((survey) => (
               <div
                 key={survey.surveyID}
                 className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 space-y-3"
@@ -1025,6 +1096,57 @@ export default function GoWebSurveysAdminPage() {
             ))
           )}
         </div>
+
+        {/* Pagination Controls */}
+        {!isSurveysLoading && !isSurveysError && filteredSurveys.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-slate-700">
+                Showing {(safePage - 1) * pageSize + 1}–
+                {Math.min(safePage * pageSize, filteredSurveys.length)} of{" "}
+                {filteredSurveys.length.toLocaleString()} surveys
+              </span>
+              <span className="text-slate-300">·</span>
+              <div className="w-32">
+                <CustomDropdown
+                  value={String(pageSize)}
+                  onValueChange={(v) => setPageSize(Number(v) || 50)}
+                  searchable={false}
+                  className={adminFilterSelectClass}
+                >
+                  <option value="25">25 / page</option>
+                  <option value="50">50 / page</option>
+                  <option value="100">100 / page</option>
+                  <option value="250">250 / page</option>
+                </CustomDropdown>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="h-9 px-3 rounded-xl border border-gray-200 bg-white font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40 inline-flex items-center gap-1 transition-colors shadow-xs"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
+              </button>
+              <span className="px-2.5 font-mono text-[11px] font-bold text-slate-700">
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="h-9 px-3 rounded-xl border border-gray-200 bg-white font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40 inline-flex items-center gap-1 transition-colors shadow-xs"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 5. Inspection Modal: Qualifications, Quotas, Entry Link & Reconcile */}

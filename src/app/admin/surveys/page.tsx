@@ -154,6 +154,8 @@ export default function AdminPanelSurveysPage() {
   const [sortBy, setSortBy] = useState<SortField>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [deleteTarget, setDeleteTarget] = useState<PanelSurvey | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [copiedSurveyId, setCopiedSurveyId] = useState<string | null>(null);
 
   const copySurveyLink = async (row: PanelSurvey) => {
@@ -227,7 +229,28 @@ export default function AdminPanelSurveysPage() {
   const meta = data?.meta;
 
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: queryKeys.panelSurveys.all });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.panelSurveys.all }),
+      qc.invalidateQueries({ queryKey: queryKeys.vendorAllocations.all }),
+      qc.invalidateQueries({ queryKey: ["gowebsurveys"] }),
+      qc.invalidateQueries({ queryKey: ["surveysherpa"] }),
+    ]);
+  };
+
+  const pageIds = items.map((row) => row.id);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectPage = () => {
+    if (allOnPageSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
   };
 
   const toggleSort = (field: SortField) => {
@@ -254,10 +277,27 @@ export default function AdminPanelSurveysPage() {
     mutationFn: deletePanelSurvey,
     onSuccess: async () => {
       crmToast.deleted();
+      if (deleteTarget) {
+        setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      }
       setDeleteTarget(null);
       await refresh();
     },
     onError: (e) => toast.error(parseApiError(e, "Could not delete survey")),
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map((id) => deletePanelSurvey(id)));
+      return ids.length;
+    },
+    onSuccess: async (count) => {
+      toast.success(`Removed ${count} survey(s) from platform catalog`);
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      await refresh();
+    },
+    onError: (e) => toast.error(parseApiError(e, "Failed to delete selected surveys")),
   });
 
   const totalPages = meta?.totalPages ?? 1;
@@ -305,13 +345,26 @@ export default function AdminPanelSurveysPage() {
         description="Configure external routing surveys, quotas, audience visibility, and targeting for your panel."
         help={ADMIN_PAGE_HELP.surveys}
         actions={
-          <Link
-            href={ROUTES.admin.surveysCreate}
-            className="inline-flex h-11 px-5 rounded-2xl bg-brand-primary text-white items-center gap-2 font-bold hover:opacity-95 shadow-lg shadow-brand-primary/25 text-sm"
-          >
-            <Plus size={18} />
-            Create Survey
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setBulkDeleteOpen(true)}
+                disabled={bulkDeleteMutation.isPending}
+                className="inline-flex h-11 px-4 rounded-2xl bg-rose-600 text-white items-center gap-2 font-bold hover:bg-rose-700 shadow-sm text-sm disabled:opacity-50"
+              >
+                <Trash2 size={16} />
+                <span>Delete / Unimport ({selectedIds.length})</span>
+              </button>
+            )}
+            <Link
+              href={ROUTES.admin.surveysCreate}
+              className="inline-flex h-11 px-5 rounded-2xl bg-brand-primary text-white items-center gap-2 font-bold hover:opacity-95 shadow-lg shadow-brand-primary/25 text-sm"
+            >
+              <Plus size={18} />
+              Create Survey
+            </Link>
+          </div>
         }
       />
 
@@ -475,15 +528,37 @@ export default function AdminPanelSurveysPage() {
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                disabled={items.length === 0}
-                onClick={handleExport}
-                className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-2xs"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export CSV
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedIds.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds([])}
+                      className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Clear ({selectedIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkDeleteOpen(true)}
+                      disabled={bulkDeleteMutation.isPending}
+                      className="h-9 px-3.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 inline-flex items-center gap-1.5 disabled:opacity-50 shadow-2xs"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Selected ({selectedIds.length})
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={items.length === 0}
+                  onClick={handleExport}
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-2xs"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -507,6 +582,15 @@ export default function AdminPanelSurveysPage() {
               <table className="w-full min-w-[700px] text-left text-xs text-slate-800">
                 <thead className="bg-[#091428] text-white">
                   <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
+                    <th className="py-2 px-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all surveys on page"
+                        checked={allOnPageSelected}
+                        onChange={toggleSelectPage}
+                        className="h-3.5 w-3.5 rounded border-slate-500 accent-blue-500 cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2 px-3">
                       <SortButton
                         label="Survey"
@@ -563,6 +647,15 @@ export default function AdminPanelSurveysPage() {
                 <tbody className="divide-y divide-slate-100">
                   {items.map((row) => (
                     <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
+                      <td className="py-1.5 px-3 text-center align-middle">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select survey ${row.surveyName}`}
+                          checked={selectedIds.includes(row.id)}
+                          onChange={() => toggleSelectRow(row.id)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="py-1.5 px-3 max-w-[220px]">
                         <div className="flex items-center gap-1.5">
                           <Link
@@ -710,8 +803,17 @@ export default function AdminPanelSurveysPage() {
                   className="rounded-2xl border border-gray-200 bg-gray-50/80 p-4 space-y-3 text-gray-900"
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0">
-                      <p className="font-black text-gray-900 truncate">{row.surveyName}</p>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select survey ${row.surveyName}`}
+                        checked={selectedIds.includes(row.id)}
+                        onChange={() => toggleSelectRow(row.id)}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-black text-gray-900 truncate">{row.surveyName}</p>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <AudienceBadge audience={row.surveyAudience} />
@@ -825,10 +927,19 @@ export default function AdminPanelSurveysPage() {
         onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
       >
         <p className="text-sm text-gray-600">
-          Distribution and tracking features will reference this configuration later. Only delete if
-          the study is obsolete.
+          This will delete/unimport the survey and remove any vendor allocations assigned to it.
         </p>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Delete / Unimport ${selectedIds.length} Survey(s)?`}
+        confirmLabel={`Delete ${selectedIds.length}`}
+        description={`Remove ${selectedIds.length} selected survey(s) and their vendor allocations from the platform catalog.`}
+        loading={bulkDeleteMutation.isPending}
+        onConfirm={() => bulkDeleteMutation.mutate(selectedIds)}
+      />
     </div>
   );
 }

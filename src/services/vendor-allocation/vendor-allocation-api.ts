@@ -99,8 +99,10 @@ export async function closeVendorAllocation(id: string) {
   return data.data;
 }
 
-export async function deleteVendorAllocation(id: string) {
-  await apiClient.delete(`/vendor-allocations/${id}`);
+export async function deleteVendorAllocation(id: string, force = false) {
+  await apiClient.delete(`/vendor-allocations/${id}`, {
+    params: force ? { force: "true" } : undefined,
+  });
 }
 
 export async function getVendorAllocationAnalytics(id: string) {

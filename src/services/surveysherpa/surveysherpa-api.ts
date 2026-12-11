@@ -144,6 +144,18 @@ export const surveySherpaApi = {
   },
 
   /**
+   * Remove an imported SurveySherpa survey from InsightMatrix PanelSurvey
+   */
+  async removeImportedSurvey(
+    surveyId: number
+  ): Promise<{ removed: boolean; deletedAllocations: number }> {
+    const res = await apiClient.delete<{
+      data: { removed: boolean; deletedAllocations: number };
+    }>(`/surveysherpa/surveys/${surveyId}/import`);
+    return res.data.data;
+  },
+
+  /**
    * Trigger full sync of all surveys
    */
   async syncAll(options?: {

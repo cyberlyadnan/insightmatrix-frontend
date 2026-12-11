@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -159,9 +160,28 @@ export default function SurveySherpaAdminPage() {
       toast.success("Survey imported into InsightMatrix PanelSurveys (Internal)!");
       queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
       queryClient.invalidateQueries({ queryKey: ["panelSurveys"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import survey"));
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (surveyId: number) => surveySherpaApi.removeImportedSurvey(surveyId),
+    onSuccess: (data, surveyId) => {
+      if (data.removed) {
+        toast.success(`Removed SurveySherpa #${surveyId} from platform catalog.`);
+      } else {
+        toast.info(`SurveySherpa #${surveyId} was already removed.`);
+      }
+      queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
+      queryClient.invalidateQueries({ queryKey: ["panelSurveys"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to remove imported survey"));
     },
   });
 
@@ -780,15 +800,26 @@ export default function SurveySherpaAdminPage() {
                           <Activity className="w-3.5 h-3.5" />
                         </button>
 
-                        {/* Import / Manage */}
+                        {/* Import / Manage / Remove */}
                         {survey.isImported ? (
-                          <Link
-                            href={`/admin/surveys/${survey.localSurveyId}`}
-                            className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-xs transition-colors"
-                          >
-                            <span>Manage</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </Link>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => removeMutation.mutate(survey.survey_id)}
+                              disabled={removeMutation.isPending}
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 shadow-xs transition-colors disabled:opacity-50"
+                              title="Unimport / Remove from IMX Platform Catalog"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                            <Link
+                              href={`/admin/surveys/${survey.localSurveyId}`}
+                              className="h-7 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-xs transition-colors"
+                            >
+                              <span>Manage</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -876,13 +907,24 @@ export default function SurveySherpaAdminPage() {
                   </button>
 
                   {survey.isImported ? (
-                    <Link
-                      href={`/admin/surveys/${survey.localSurveyId}`}
-                      className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
-                    >
-                      <span>Manage</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => removeMutation.mutate(survey.survey_id)}
+                        disabled={removeMutation.isPending}
+                        className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                      <Link
+                        href={`/admin/surveys/${survey.localSurveyId}`}
+                        className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
+                      >
+                        <span>Manage</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   ) : (
                     <button
                       type="button"

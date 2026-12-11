@@ -96,7 +96,7 @@ export default function VendorAllocationDetailPage() {
   });
 
   const deleteMut = useMutation({
-    mutationFn: () => deleteVendorAllocation(id),
+    mutationFn: () => deleteVendorAllocation(id, true),
     onSuccess: () => {
       crmToast.deleted();
       setDeleteOpen(false);

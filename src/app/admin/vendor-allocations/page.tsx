@@ -3,18 +3,16 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
-import { Check, Copy, Eye, Link2, Plus, Share2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, Eye, Link2, Plus, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import {
   AdminPagination,
   AdminTableSkeleton,
   AdminTableToolbar,
   adminFilterSelectClass,
-  adminTableHeadClass,
-  adminTableRowClass,
   adminTableWrapClass,
 } from "@/components/crm/admin-table";
 import { PageHelp } from "@/components/crm/page-help";
@@ -33,18 +31,25 @@ import {
   type VendorAllocationStatus,
 } from "@/constants/vendor-allocation";
 import { ROUTES } from "@/constants/routes";
-import { listVendorAllocations } from "@/services/vendor-allocation/vendor-allocation-api";
+import { crmToast } from "@/lib/crm-toast";
+import { parseApiError } from "@/services/api/errors";
+import {
+  deleteVendorAllocation,
+  listVendorAllocations,
+} from "@/services/vendor-allocation/vendor-allocation-api";
+import type { VendorSurveyAllocation } from "@/types/vendor-allocation";
 import { listVendors } from "@/services/vendor/vendor-api";
 import { listPanelSurveys } from "@/services/panel-survey";
 import { queryKeys } from "@/services/queries";
 import { downloadCsv } from "@/utils/download-csv";
-import { formatCurrency, formatNumber, formatPercent } from "@/utils/format";
+import { formatCurrency } from "@/utils/format";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 
 const primaryBtn =
   "h-11 px-5 rounded-xl bg-gray-900 text-white inline-flex items-center justify-center gap-2 font-bold hover:bg-black shrink-0";
 
 export default function AdminVendorAllocationsPage() {
+  const qc = useQueryClient();
   const searchParams = useSearchParams();
   const surveyFromUrl = searchParams.get("survey") ?? "";
 
@@ -59,6 +64,9 @@ export default function AdminVendorAllocationsPage() {
   const [copiedAllocationId, setCopiedAllocationId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [deleteTarget, setDeleteTarget] = useState<VendorSurveyAllocation | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const copyRoutingLink = async (routingLink: string, allocationId: string) => {
     const link = `${routingLink}?toid=RESPONDENT_ID`;
@@ -103,6 +111,48 @@ export default function AdminVendorAllocationsPage() {
   const items = data?.items ?? [];
   const meta = data?.meta;
   const totalPages = meta?.totalPages ?? 1;
+
+  const pageIds = items.map((row) => row.id);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectPage = () => {
+    if (allOnPageSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteVendorAllocation(id, true),
+    onSuccess: async () => {
+      crmToast.deleted();
+      setDeleteTarget(null);
+      await qc.invalidateQueries({ queryKey: queryKeys.vendorAllocations.all });
+      await qc.invalidateQueries({ queryKey: queryKeys.panelSurveys.all });
+    },
+    onError: (e) => toast.error(parseApiError(e, "Could not remove allocation")),
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map((id) => deleteVendorAllocation(id, true)));
+      return ids.length;
+    },
+    onSuccess: async (count) => {
+      toast.success(`Removed ${count} vendor allocation(s)`);
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+      await qc.invalidateQueries({ queryKey: queryKeys.vendorAllocations.all });
+      await qc.invalidateQueries({ queryKey: queryKeys.panelSurveys.all });
+    },
+    onError: (e) => toast.error(parseApiError(e, "Failed to remove selected allocations")),
+  });
 
   const handleExport = () => {
     downloadCsv(
@@ -152,7 +202,18 @@ export default function AdminVendorAllocationsPage() {
             Assign panel surveys to vendor partners, distribute quota, and manage routing links.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setBulkDeleteOpen(true)}
+              disabled={bulkDeleteMutation.isPending}
+              className="h-11 px-4 rounded-xl bg-rose-600 text-white inline-flex items-center justify-center gap-2 font-bold hover:bg-rose-700 shrink-0 shadow-sm disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Remove Selected ({selectedIds.length})</span>
+            </button>
+          )}
           <PageHelp content={ADMIN_PAGE_HELP.vendorAllocations} />
           <Link href={ROUTES.admin.vendorAllocationsCreate} className={primaryBtn}>
             <Plus className="h-4 w-4" />
@@ -252,6 +313,15 @@ export default function AdminVendorAllocationsPage() {
               <table className="w-full min-w-[750px] text-xs text-slate-800">
                 <thead className="bg-[#091428] text-white">
                   <tr className="text-left text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
+                    <th className="px-3 py-2 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all allocations on page"
+                        checked={allOnPageSelected}
+                        onChange={toggleSelectPage}
+                        className="h-3.5 w-3.5 rounded border-slate-500 accent-blue-500 cursor-pointer"
+                      />
+                    </th>
                     <th className="px-3 py-2 whitespace-nowrap">Ref</th>
                     <th className="px-3 py-2 whitespace-nowrap">Survey</th>
                     <th className="px-3 py-2 whitespace-nowrap">Vendor</th>
@@ -267,6 +337,15 @@ export default function AdminVendorAllocationsPage() {
                     const revenue = (row.completedCount ?? 0) * (row.clientCpi ?? 0);
                     return (
                       <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
+                        <td className="px-3 py-1.5 text-center align-middle">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select allocation ${row.allocationCode}`}
+                            checked={selectedIds.includes(row.id)}
+                            onChange={() => toggleSelectRow(row.id)}
+                            className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
+                          />
+                        </td>
                         <td
                           className="px-3 py-1.5 font-mono text-xs font-bold whitespace-nowrap align-middle"
                           title={row.routingSlug}
@@ -347,6 +426,15 @@ export default function AdminVendorAllocationsPage() {
                             >
                               <Link2 className="h-3.5 w-3.5" />
                             </a>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(row)}
+                              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 shrink-0 transition-colors"
+                              title="Remove allocation"
+                              aria-label={`Remove allocation ${row.allocationCode}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -369,6 +457,38 @@ export default function AdminVendorAllocationsPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Remove Vendor Allocation?"
+        confirmLabel="Remove Allocation"
+        description={
+          deleteTarget
+            ? `Remove allocation ${deleteTarget.allocationCode} (${
+                deleteTarget.panelSurvey?.surveyName ?? "Survey"
+              } → ${deleteTarget.vendor?.companyName ?? "Vendor"}).`
+            : "This action cannot be undone."
+        }
+        loading={deleteMutation.isPending}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+      >
+        <p className="text-sm text-gray-600">
+          {deleteTarget && (deleteTarget.startedCount ?? 0) > 0
+            ? `This allocation has ${deleteTarget.startedCount} recorded session(s). Removing it will permanently unassign this vendor routing link.`
+            : "The vendor will immediately lose access to this routing link."}
+        </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Remove ${selectedIds.length} Vendor Allocation(s)?`}
+        confirmLabel={`Remove ${selectedIds.length}`}
+        description={`This will permanently remove ${selectedIds.length} selected vendor allocation(s) and unassign their routing links.`}
+        loading={bulkDeleteMutation.isPending}
+        onConfirm={() => bulkDeleteMutation.mutate(selectedIds)}
+      />
     </div>
   );
 }

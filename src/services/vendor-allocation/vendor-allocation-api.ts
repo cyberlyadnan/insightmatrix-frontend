@@ -67,6 +67,33 @@ export async function createVendorAllocation(payload: CreateVendorAllocationPayl
   return data.data;
 }
 
+export async function createVendorAllocationsBatch(
+  allocations: CreateVendorAllocationPayload[]
+): Promise<{
+  created: VendorSurveyAllocation[];
+  failed: number;
+  errors: string[];
+}> {
+  const { data } = await apiClient.post<
+    ApiEnvelope<{
+      created: VendorSurveyAllocation[];
+      failed: number;
+      errors: string[];
+    }>
+  >("/vendor-allocations/batch", { allocations }, { timeout: 120_000 });
+  return data.data;
+}
+
+export async function batchDeleteVendorAllocations(
+  ids: string[],
+  force = true
+): Promise<{ deleted: number; failed: number; errors: string[] }> {
+  const { data } = await apiClient.post<
+    ApiEnvelope<{ deleted: number; failed: number; errors: string[] }>
+  >("/vendor-allocations/batch-delete", { ids, force }, { timeout: 60_000 });
+  return data.data;
+}
+
 export async function updateVendorAllocation(
   id: string,
   payload: Partial<CreateVendorAllocationPayload>

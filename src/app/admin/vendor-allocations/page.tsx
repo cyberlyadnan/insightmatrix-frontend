@@ -34,6 +34,7 @@ import { ROUTES } from "@/constants/routes";
 import { crmToast } from "@/lib/crm-toast";
 import { parseApiError } from "@/services/api/errors";
 import {
+  batchDeleteVendorAllocations,
   deleteVendorAllocation,
   listVendorAllocations,
 } from "@/services/vendor-allocation/vendor-allocation-api";
@@ -141,8 +142,8 @@ export default function AdminVendorAllocationsPage() {
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(ids.map((id) => deleteVendorAllocation(id, true)));
-      return ids.length;
+      const res = await batchDeleteVendorAllocations(ids, true);
+      return res.deleted;
     },
     onSuccess: async (count) => {
       toast.success(`Removed ${count} vendor allocation(s)`);

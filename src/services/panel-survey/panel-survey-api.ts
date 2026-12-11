@@ -263,3 +263,12 @@ export async function patchPanelSurveyStatus(
 export async function deletePanelSurvey(id: string): Promise<void> {
   await apiClient.delete(`/panel-surveys/${id}`);
 }
+
+export async function batchDeletePanelSurveys(
+  ids: string[]
+): Promise<{ deleted: number; deletedAllocations: number }> {
+  const { data } = await apiClient.post<
+    ApiEnvelope<{ deleted: number; deletedAllocations: number }>
+  >("/panel-surveys/batch-delete", { ids }, { timeout: 60_000 });
+  return data.data;
+}

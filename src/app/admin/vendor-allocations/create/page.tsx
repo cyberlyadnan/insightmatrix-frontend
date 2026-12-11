@@ -11,7 +11,11 @@ import { VendorAllocationForm } from "@/components/admin/vendor-allocations/vend
 import { ROUTES } from "@/constants/routes";
 import { crmToast } from "@/lib/crm-toast";
 import { parseApiError } from "@/services/api/errors";
-import { createVendorAllocation } from "@/services/vendor-allocation/vendor-allocation-api";
+import {
+  createVendorAllocation,
+  createVendorAllocationsBatch,
+  type CreateVendorAllocationPayload,
+} from "@/services/vendor-allocation/vendor-allocation-api";
 import { listVendors } from "@/services/vendor/vendor-api";
 import { listPanelSurveys, type PanelSurvey } from "@/services/panel-survey/panel-survey-api";
 import { queryKeys } from "@/services/queries";
@@ -61,25 +65,35 @@ export default function CreateVendorAllocationPage() {
   }, [surveysData?.items, sherpaSurveysData?.items, gowebSurveysData?.items]);
 
   const createBatchMut = useMutation({
-    mutationFn: async (payloads: Parameters<typeof createVendorAllocation>[0][]) => {
-      const createdList = [];
-      for (const payload of payloads) {
-        const item = await createVendorAllocation(payload);
-        createdList.push(item);
+    mutationFn: async (payloads: CreateVendorAllocationPayload[]) => {
+      if (payloads.length <= 1) {
+        const created = await createVendorAllocation(payloads[0]);
+        return { created: [created], failed: 0, errors: [] as string[] };
       }
-      return createdList;
+      return createVendorAllocationsBatch(payloads);
     },
-    onSuccess: (allocations) => {
-      crmToast.saved();
-      if (allocations.length === 1) {
+    onSuccess: (res) => {
+      const allocations = res.created;
+      if (allocations.length > 0) {
+        crmToast.saved();
+      }
+      if (allocations.length === 1 && res.failed === 0) {
         toast.success("Successfully assigned survey to vendor partner!");
         if (continueRef.current) {
           router.push(ROUTES.admin.vendorAllocation(allocations[0].id));
         } else {
           router.push(ROUTES.admin.vendorAllocations);
         }
+        return;
+      }
+      if (res.failed > 0) {
+        toast.warning(
+          `Created ${allocations.length} allocation(s), ${res.failed} failed (${res.errors[0] || "quota/validation error"})`
+        );
       } else {
         toast.success(`Successfully created ${allocations.length} vendor allocations in batch!`);
+      }
+      if (allocations.length > 0) {
         router.push(ROUTES.admin.vendorAllocations);
       }
     },

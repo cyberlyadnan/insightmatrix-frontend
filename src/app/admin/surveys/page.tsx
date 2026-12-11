@@ -47,6 +47,7 @@ import { buildPanelSurveyShareLinkExample } from "@/lib/panel-survey-share-link"
 import { crmToast } from "@/lib/crm-toast";
 import { parseApiError } from "@/services/api/errors";
 import {
+  batchDeletePanelSurveys,
   deletePanelSurvey,
   listPanelSurveys,
   patchPanelSurveyStatus,
@@ -288,8 +289,8 @@ export default function AdminPanelSurveysPage() {
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(ids.map((id) => deletePanelSurvey(id)));
-      return ids.length;
+      const res = await batchDeletePanelSurveys(ids);
+      return res.deleted;
     },
     onSuccess: async (count) => {
       toast.success(`Removed ${count} survey(s) from platform catalog`);

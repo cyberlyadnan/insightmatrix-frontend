@@ -60,6 +60,15 @@ const defaultValues: VendorAllocationFormValues = {
   notes: "",
 };
 
+function resolveSurveyFullQuota(survey: PanelSurvey | undefined, fallback: number): number {
+  if (!survey) return Math.max(1, fallback || 1);
+  const rem = Number(survey.remainingQuota ?? 0);
+  if (rem > 0) return rem;
+  const total = Number(survey.totalQuota ?? 0);
+  if (total > 0) return total;
+  return Math.max(1, fallback || 1);
+}
+
 export function VendorAllocationForm({
   surveys,
   vendors,
@@ -84,6 +93,9 @@ export function VendorAllocationForm({
     panelSurveyIds: initialSurveyIds,
   });
 
+  const [quotaMode, setQuotaMode] = useState<"full" | "custom">(
+    initialValues?.allocatedQuota ? "custom" : "full"
+  );
   const [sourceFilter, setSourceFilter] = useState<SurveySourceFilter>("all");
   const [formErrors, setFormErrors] = useState<{
     panelSurveyIds?: string;
@@ -100,19 +112,36 @@ export function VendorAllocationForm({
     [surveys, values.panelSurveyIds]
   );
 
-  // Minimum remaining quota across all selected surveys for safe default capping
-  const minRemainingQuota = useMemo(() => {
+  const maxRemainingQuota = useMemo(() => {
     if (selectedSurveys.length === 0) return 999999;
-    return Math.min(...selectedSurveys.map((s) => s.remainingQuota ?? 999999));
+    return Math.max(...selectedSurveys.map((s) => resolveSurveyFullQuota(s, 999999)));
   }, [selectedSurveys]);
 
-  const quotaCap = maxQuota ?? minRemainingQuota;
+  const quotaCap = maxQuota ?? maxRemainingQuota;
+
+  const perSurveyQuotaAssignments = useMemo(
+    () =>
+      selectedSurveys.map((s) => {
+        const fullCap = resolveSurveyFullQuota(s, values.allocatedQuota);
+        const assignedQuota =
+          quotaMode === "full"
+            ? fullCap
+            : Math.min(Math.max(1, Number(values.allocatedQuota) || 1), fullCap);
+        return {
+          survey: s,
+          assignedQuota,
+        };
+      }),
+    [selectedSurveys, quotaMode, values.allocatedQuota]
+  );
 
   // Commercial / Margin Calculations
   const clientCpi = Number(values.clientCpi) || 0;
   const vendorCpi = Number(values.vendorCpi) || 0;
-  const quotaPerSurvey = Number(values.allocatedQuota) || 0;
-  const totalCompletesAllSurveys = quotaPerSurvey * (values.panelSurveyIds.length || 0);
+  const totalCompletesAllSurveys = perSurveyQuotaAssignments.reduce(
+    (sum, item) => sum + item.assignedQuota,
+    0
+  );
 
   const marginPerComplete = clientCpi - vendorCpi;
   const marginPercent = clientCpi > 0 ? (marginPerComplete / clientCpi) * 100 : 0;
@@ -150,7 +179,7 @@ export function VendorAllocationForm({
     if (!values.vendorId) {
       errors.vendorId = "Please select a vendor partner";
     }
-    if (values.allocatedQuota < 1) {
+    if (quotaMode === "custom" && values.allocatedQuota < 1) {
       errors.allocatedQuota = "Allocated quota must be at least 1";
     }
     if (Object.keys(errors).length > 0) {
@@ -163,11 +192,15 @@ export function VendorAllocationForm({
     // Prepare individual payload for each selected survey
     const payloads: CreateVendorAllocationPayload[] = values.panelSurveyIds.map((surveyId) => {
       const survey = surveys.find((s) => s.id === surveyId);
-      const cap = survey?.remainingQuota ?? 999999;
+      const fullCap = resolveSurveyFullQuota(survey, values.allocatedQuota);
+      const allocatedQuota =
+        quotaMode === "full"
+          ? fullCap
+          : Math.min(Math.max(1, Number(values.allocatedQuota) || 1), fullCap);
       return {
         panelSurveyId: surveyId,
         vendorId: values.vendorId,
-        allocatedQuota: Math.min(values.allocatedQuota, cap > 0 ? cap : values.allocatedQuota),
+        allocatedQuota,
         vendorCpi: values.vendorCpi || undefined,
         clientCpi: values.clientCpi || undefined,
         startDate: values.startDate || null,
@@ -376,46 +409,77 @@ export function VendorAllocationForm({
         <div className="grid gap-5 sm:grid-cols-3">
           {/* Allocated Quota per survey */}
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="block text-sm font-semibold text-gray-800">
-                Quota per Survey <span className="text-rose-500">*</span>
+                Quota Allocation <span className="text-rose-500">*</span>
               </label>
-              {minRemainingQuota < 999999 && minRemainingQuota > 0 && (
+              <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
-                  onClick={() =>
-                    setValues((v) => ({
-                      ...v,
-                      allocatedQuota: minRemainingQuota,
-                    }))
-                  }
-                  className="text-[11px] font-bold text-brand-primary hover:underline"
+                  onClick={() => setQuotaMode("full")}
+                  className={cn(
+                    "px-2 py-0.5 rounded-md transition",
+                    quotaMode === "full"
+                      ? "bg-brand-primary text-white shadow-2xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  )}
                 >
-                  Set to min rem ({minRemainingQuota})
+                  Full Each
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setQuotaMode("custom")}
+                  className={cn(
+                    "px-2 py-0.5 rounded-md transition",
+                    quotaMode === "custom"
+                      ? "bg-gray-900 text-white shadow-2xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  )}
+                >
+                  Custom
+                </button>
+              </div>
             </div>
-            <input
-              type="number"
-              min={1}
-              max={quotaCap}
-              className={fieldClass}
-              value={values.allocatedQuota}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                setValues((v) => ({
-                  ...v,
-                  allocatedQuota: Math.min(Math.max(1, n), quotaCap),
-                }));
-              }}
-              required
-            />
+
+            {quotaMode === "full" ? (
+              <div className="mt-1.5 w-full rounded-xl border border-indigo-200 bg-indigo-50/70 min-h-[44px] px-3.5 py-2 flex items-center justify-between text-sm">
+                <span className="font-bold text-indigo-900">
+                  {selectedSurveys.length === 0
+                    ? "Full survey quota (auto)"
+                    : selectedSurveys.length === 1
+                      ? `${totalCompletesAllSurveys.toLocaleString()} (Full Quota)`
+                      : `Full Quota of Each (${totalCompletesAllSurveys.toLocaleString()} total)`}
+                </span>
+                <span className="text-[11px] font-semibold text-indigo-600">Auto</span>
+              </div>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                max={quotaCap}
+                className={fieldClass}
+                value={values.allocatedQuota}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  setValues((v) => ({
+                    ...v,
+                    allocatedQuota: Math.min(Math.max(1, n), quotaCap),
+                  }));
+                }}
+                required
+              />
+            )}
+
             <div className="text-xs text-gray-500 mt-1.5 space-y-0.5">
-              <p>Target completes assigned per survey</p>
-              {numSurveys > 1 && (
+              <p>
+                {quotaMode === "full"
+                  ? "Assigns 100% of remaining quota for each selected survey individually"
+                  : "Custom completes cap per survey (capped to each survey's remaining quota)"}
+              </p>
+              {numSurveys > 0 && (
                 <p className="font-semibold text-indigo-600">
-                  Total completes: {totalCompletesAllSurveys.toLocaleString()} (
-                  {values.allocatedQuota} × {numSurveys} surveys)
+                  Total completes: {totalCompletesAllSurveys.toLocaleString()} across {numSurveys}{" "}
+                  {numSurveys === 1 ? "survey" : "surveys"}
                 </p>
               )}
             </div>
@@ -474,6 +538,30 @@ export function VendorAllocationForm({
             <p className="text-xs text-gray-500 mt-1.5">Payout due to vendor per complete</p>
           </div>
         </div>
+
+        {perSurveyQuotaAssignments.length > 1 && (
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              <span>Per-Survey Quota Assignment Breakdown</span>
+              <span className="text-indigo-700">
+                {totalCompletesAllSurveys.toLocaleString()} total completes
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+              {perSurveyQuotaAssignments.map(({ survey, assignedQuota }) => (
+                <span
+                  key={survey.id}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-800 shadow-2xs"
+                >
+                  <span className="font-mono text-slate-500">{survey.surveyCode}</span>
+                  <span className="font-extrabold text-indigo-700">
+                    {assignedQuota.toLocaleString()}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Live Commercial Profit & Margin Card */}
         {(clientCpi > 0 || vendorCpi > 0) && (

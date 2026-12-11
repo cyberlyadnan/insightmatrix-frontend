@@ -60,13 +60,10 @@ const defaultValues: VendorAllocationFormValues = {
   notes: "",
 };
 
-function resolveSurveyFullQuota(survey: PanelSurvey | undefined, fallback: number): number {
-  if (!survey) return Math.max(1, fallback || 1);
+function resolveSurveyFullQuota(survey: PanelSurvey | undefined): number {
+  if (!survey) return 0;
   const rem = Number(survey.remainingQuota ?? 0);
-  if (rem > 0) return rem;
-  const total = Number(survey.totalQuota ?? 0);
-  if (total > 0) return total;
-  return Math.max(1, fallback || 1);
+  return Number.isFinite(rem) ? Math.max(0, Math.floor(rem)) : 0;
 }
 
 export function VendorAllocationForm({
@@ -114,7 +111,7 @@ export function VendorAllocationForm({
 
   const maxRemainingQuota = useMemo(() => {
     if (selectedSurveys.length === 0) return 999999;
-    return Math.max(...selectedSurveys.map((s) => resolveSurveyFullQuota(s, 999999)));
+    return Math.max(...selectedSurveys.map((s) => resolveSurveyFullQuota(s)));
   }, [selectedSurveys]);
 
   const quotaCap = maxQuota ?? maxRemainingQuota;
@@ -122,7 +119,7 @@ export function VendorAllocationForm({
   const perSurveyQuotaAssignments = useMemo(
     () =>
       selectedSurveys.map((s) => {
-        const fullCap = resolveSurveyFullQuota(s, values.allocatedQuota);
+        const fullCap = resolveSurveyFullQuota(s);
         const assignedQuota =
           quotaMode === "full"
             ? fullCap
@@ -172,12 +169,21 @@ export function VendorAllocationForm({
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const errors: typeof formErrors = {};
     if (values.panelSurveyIds.length === 0) {
       errors.panelSurveyIds = "Please select at least one survey to allocate";
     }
     if (!values.vendorId) {
       errors.vendorId = "Please select a vendor partner";
+    }
+    if (
+      values.panelSurveyIds.some(
+        (id) => resolveSurveyFullQuota(surveys.find((s) => s.id === id)) <= 0
+      )
+    ) {
+      errors.panelSurveyIds =
+        "Remove surveys with no remaining quota or unavailable survey details before allocating";
     }
     if (quotaMode === "custom" && values.allocatedQuota < 1) {
       errors.allocatedQuota = "Allocated quota must be at least 1";
@@ -192,7 +198,7 @@ export function VendorAllocationForm({
     // Prepare individual payload for each selected survey
     const payloads: CreateVendorAllocationPayload[] = values.panelSurveyIds.map((surveyId) => {
       const survey = surveys.find((s) => s.id === surveyId);
-      const fullCap = resolveSurveyFullQuota(survey, values.allocatedQuota);
+      const fullCap = resolveSurveyFullQuota(survey);
       const allocatedQuota =
         quotaMode === "full"
           ? fullCap

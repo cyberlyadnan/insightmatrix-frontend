@@ -71,12 +71,14 @@ export async function createVendorAllocationsBatch(
   allocations: CreateVendorAllocationPayload[]
 ): Promise<{
   created: VendorSurveyAllocation[];
+  skipped: number;
   failed: number;
   errors: string[];
 }> {
   const { data } = await apiClient.post<
     ApiEnvelope<{
       created: VendorSurveyAllocation[];
+      skipped: number;
       failed: number;
       errors: string[];
     }>

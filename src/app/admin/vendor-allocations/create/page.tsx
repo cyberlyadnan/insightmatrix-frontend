@@ -12,7 +12,6 @@ import { ROUTES } from "@/constants/routes";
 import { crmToast } from "@/lib/crm-toast";
 import { parseApiError } from "@/services/api/errors";
 import {
-  createVendorAllocation,
   createVendorAllocationsBatch,
   type CreateVendorAllocationPayload,
 } from "@/services/vendor-allocation/vendor-allocation-api";
@@ -65,15 +64,12 @@ export default function CreateVendorAllocationPage() {
   }, [surveysData?.items, sherpaSurveysData?.items, gowebSurveysData?.items]);
 
   const createBatchMut = useMutation({
-    mutationFn: async (payloads: CreateVendorAllocationPayload[]) => {
-      if (payloads.length <= 1) {
-        const created = await createVendorAllocation(payloads[0]);
-        return { created: [created], failed: 0, errors: [] as string[] };
-      }
-      return createVendorAllocationsBatch(payloads);
-    },
+    mutationFn: (payloads: CreateVendorAllocationPayload[]) =>
+      createVendorAllocationsBatch(payloads),
     onSuccess: (res) => {
       const allocations = res.created;
+      const skipped = res.skipped ?? 0;
+      if (skipped > 0) toast.info(`Skipped ${skipped} survey(s) already assigned to this vendor.`);
       if (allocations.length > 0) {
         crmToast.saved();
       }
@@ -90,7 +86,7 @@ export default function CreateVendorAllocationPage() {
         toast.warning(
           `Created ${allocations.length} allocation(s), ${res.failed} failed (${res.errors[0] || "quota/validation error"})`
         );
-      } else {
+      } else if (allocations.length > 0) {
         toast.success(`Successfully created ${allocations.length} vendor allocations in batch!`);
       }
       if (allocations.length > 0) {

@@ -4,6 +4,15 @@ import { ErrorState } from "@/components/shared/ErrorState";
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  EMPTY_SURVEY_FILTERS,
+  filterVendorSurveys,
+  normalizeSurveyCountry,
+  surveyCategories,
+  surveyCountries,
+  type SurveyFilters,
+} from "@/lib/vendor/survey-filters";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
@@ -41,8 +50,6 @@ import {
   VENDOR_ALLOCATION_RESPONSE_STATUSES,
   VENDOR_ALLOCATION_STATUS_LABELS,
   VENDOR_ALLOCATION_STATUSES,
-  type VendorAllocationResponseStatus,
-  type VendorAllocationStatus,
 } from "@/constants/vendor-allocation";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
@@ -59,10 +66,7 @@ import { formatCurrency, formatNumber } from "@/utils/format";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 
 function resolveCategory(item: VendorPortalAllocation): string {
-  if (item.targetIndustries?.length) return item.targetIndustries[0];
-  if (item.targetProfessions?.length) return item.targetProfessions[0];
-  if (item.targetCompanySizes?.length) return "B2B";
-  return "General";
+  return surveyCategories(item).join(", ");
 }
 
 function resolveLanguage(item: VendorPortalAllocation): string {
@@ -78,40 +82,23 @@ function resolveLanguage(item: VendorPortalAllocation): string {
   return first;
 }
 
-type FilterFormState = {
-  country: string;
-  category: string;
-  status: "" | VendorAllocationStatus;
-  title: string;
-  isAccepted: "" | VendorAllocationResponseStatus;
-};
-
-const EMPTY_FILTERS: FilterFormState = {
-  country: "",
-  category: "",
-  status: "",
-  title: "",
-  isAccepted: "",
-};
-
-function getInitialFiltersFromUrl(): FilterFormState {
-  if (typeof window === "undefined") return EMPTY_FILTERS;
-  const countryParam = (new URLSearchParams(window.location.search).get("country") ?? "")
-    .trim()
-    .toUpperCase();
-  return countryParam ? { ...EMPTY_FILTERS, country: countryParam } : EMPTY_FILTERS;
+export default function VendorSurveysPage() {
+  const params = useSearchParams();
+  return (
+    <VendorSurveysContent key={params.toString()} initialCountry={params.get("country") ?? ""} />
+  );
 }
 
-export default function VendorSurveysPage() {
+function VendorSurveysContent({ initialCountry }: { initialCountry: string }) {
   const qc = useQueryClient();
-
-  // Draft & applied filter state so users can either hit Search or reset cleanly
   const [filterOpen, setFilterOpen] = useState(true);
-  const [draftFilters, setDraftFilters] = useState<FilterFormState>(getInitialFiltersFromUrl);
-  const [appliedFilters, setAppliedFilters] = useState<FilterFormState>(getInitialFiltersFromUrl);
-
+  const [draftFilters, setDraftFilters] = useState<SurveyFilters>({
+    ...EMPTY_SURVEY_FILTERS,
+    country: normalizeSurveyCountry(initialCountry),
+  });
+  const appliedFilters = draftFilters;
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(500);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<VendorPortalAllocation | null>(null);
@@ -185,7 +172,7 @@ export default function VendorSurveysPage() {
   const countryOptions = useMemo(() => {
     const presentCodes = new Set<string>();
     for (const item of items) {
-      for (const c of item.targetCountries ?? []) {
+      for (const c of surveyCountries(item)) {
         if (c) presentCodes.add(c.trim().toUpperCase());
       }
     }
@@ -201,46 +188,21 @@ export default function VendorSurveysPage() {
   const categoryOptions = useMemo(() => {
     const set = new Set<string>(["B2B", "General"]);
     for (const item of items) {
-      set.add(resolveCategory(item));
+      for (const category of surveyCategories(item)) set.add(category);
     }
     return Array.from(set).sort();
   }, [items]);
 
-  // Apply filters
-  const filteredItems = useMemo(() => {
-    const q = appliedFilters.title.trim().toLowerCase();
-    return items.filter((item) => {
-      if (appliedFilters.status && item.status !== appliedFilters.status) return false;
-      if (appliedFilters.isAccepted && item.vendorResponseStatus !== appliedFilters.isAccepted) {
-        return false;
-      }
-      if (appliedFilters.country) {
-        const target = appliedFilters.country.toUpperCase();
-        const matchesCountry = (item.targetCountries ?? []).some(
-          (c) => c.trim().toUpperCase() === target
-        );
-        if (!matchesCountry) return false;
-      }
-      if (appliedFilters.category) {
-        if (resolveCategory(item).toLowerCase() !== appliedFilters.category.toLowerCase()) {
-          return false;
-        }
-      }
-      if (!q) return true;
+  const filteredItems = useMemo(
+    () => filterVendorSurveys(items, appliedFilters),
+    [items, appliedFilters]
+  );
 
-      const countryNames = (item.targetCountries ?? [])
-        .map((c) => `${c} ${formatCountryName(c)}`)
-        .join(" ")
-        .toLowerCase();
-
-      return (
-        item.surveyName.toLowerCase().includes(q) ||
-        item.surveyCode.toLowerCase().includes(q) ||
-        item.allocationCode.toLowerCase().includes(q) ||
-        countryNames.includes(q)
-      );
-    });
-  }, [items, appliedFilters]);
+  const updateFilter = (field: keyof SurveyFilters, value: string) => {
+    setDraftFilters((previous) => ({ ...previous, [field]: value }));
+    setPage(1);
+    setSelectedIds([]);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -301,13 +263,13 @@ export default function VendorSurveysPage() {
 
   const handleApplySearch = (e?: React.FormEvent) => {
     e?.preventDefault();
-    setAppliedFilters(draftFilters);
+    setSelectedIds([]);
     setPage(1);
   };
 
   const handleResetFilters = () => {
-    setDraftFilters(EMPTY_FILTERS);
-    setAppliedFilters(EMPTY_FILTERS);
+    setDraftFilters(EMPTY_SURVEY_FILTERS);
+    setSelectedIds([]);
     setPage(1);
   };
 
@@ -426,7 +388,7 @@ export default function VendorSurveysPage() {
         </div>
       </div>
 
-      {/* Collapsible SEARCH ALLOCATE PROJECT Filter Card */}
+      {/* Collapsible Search assigned surveys Filter Card */}
       <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
         <button
           type="button"
@@ -435,7 +397,7 @@ export default function VendorSurveysPage() {
         >
           <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-black uppercase tracking-[0.12em] text-indigo-600">
             <Search className="h-4 w-4" />
-            SEARCH ALLOCATE PROJECT
+            Search assigned surveys
             {hasActiveFilters && (
               <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 normal-case tracking-normal">
                 Filtered
@@ -466,12 +428,7 @@ export default function VendorSurveysPage() {
                 </label>
                 <CustomDropdown
                   value={draftFilters.country}
-                  onChange={(e) => {
-                    const next = { ...draftFilters, country: e.target.value };
-                    setDraftFilters(next);
-                    setAppliedFilters(next);
-                    setPage(1);
-                  }}
+                  onValueChange={(value) => updateFilter("country", value)}
                   className={selectFieldClass}
                 >
                   <option value="">Select Country (All Markets)</option>
@@ -499,12 +456,7 @@ export default function VendorSurveysPage() {
                 <label className="block text-xs font-bold text-slate-700">Project Category</label>
                 <CustomDropdown
                   value={draftFilters.category}
-                  onChange={(e) => {
-                    const next = { ...draftFilters, category: e.target.value };
-                    setDraftFilters(next);
-                    setAppliedFilters(next);
-                    setPage(1);
-                  }}
+                  onValueChange={(value) => updateFilter("category", value)}
                   className={selectFieldClass}
                 >
                   <option value="">Select Category</option>
@@ -521,15 +473,7 @@ export default function VendorSurveysPage() {
                 <label className="block text-xs font-bold text-slate-700">Project Status</label>
                 <CustomDropdown
                   value={draftFilters.status}
-                  onChange={(e) => {
-                    const next = {
-                      ...draftFilters,
-                      status: e.target.value as "" | VendorAllocationStatus,
-                    };
-                    setDraftFilters(next);
-                    setAppliedFilters(next);
-                    setPage(1);
-                  }}
+                  onValueChange={(value) => updateFilter("status", value)}
                   className={selectFieldClass}
                 >
                   <option value="">All Project Statuses</option>
@@ -547,7 +491,7 @@ export default function VendorSurveysPage() {
                 <input
                   type="text"
                   value={draftFilters.title}
-                  onChange={(e) => setDraftFilters((prev) => ({ ...prev, title: e.target.value }))}
+                  onChange={(e) => updateFilter("title", e.target.value)}
                   placeholder="Enter project title, code, or ref…"
                   className={selectFieldClass}
                 />
@@ -555,21 +499,13 @@ export default function VendorSurveysPage() {
 
               {/* Is Accepted */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">Is Accepted</label>
+                <label className="block text-xs font-bold text-slate-700">Response status</label>
                 <CustomDropdown
                   value={draftFilters.isAccepted}
-                  onChange={(e) => {
-                    const next = {
-                      ...draftFilters,
-                      isAccepted: e.target.value as "" | VendorAllocationResponseStatus,
-                    };
-                    setDraftFilters(next);
-                    setAppliedFilters(next);
-                    setPage(1);
-                  }}
+                  onValueChange={(value) => updateFilter("isAccepted", value)}
                   className={selectFieldClass}
                 >
-                  <option value="">Select Is Accepted</option>
+                  <option value="">All response statuses</option>
                   {VENDOR_ALLOCATION_RESPONSE_STATUSES.map((st) => (
                     <option key={st} value={st}>
                       {VENDOR_ALLOCATION_RESPONSE_LABELS[st]}
@@ -601,14 +537,14 @@ export default function VendorSurveysPage() {
         )}
       </div>
 
-      {/* ALLOCATE PROJECT LIST Card */}
+      {/* My surveys Card */}
       <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
         {/* Card Header Bar */}
         <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ListFilter className="h-4 w-4 text-indigo-600" />
             <h2 className="text-xs sm:text-sm font-black uppercase tracking-[0.12em] text-indigo-600">
-              ALLOCATE PROJECT LIST
+              My surveys
             </h2>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
               {filteredItems.length} {filteredItems.length === 1 ? "project" : "projects"}
@@ -939,6 +875,7 @@ export default function VendorSurveysPage() {
                 totalPages={totalPages}
                 total={filteredItems.length}
                 pageSize={pageSize}
+                pageSizeOptions={[20, 50, 100, 200, 500]}
                 onPageChange={setPage}
                 onPageSizeChange={(n) => {
                   setPageSize(n);

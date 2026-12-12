@@ -40,7 +40,7 @@ export async function listAllVendorPortalSurveys(signal?: AbortSignal) {
   do {
     const { data } = await vendorApiClient.get<ApiEnvelope<VendorPortalAllocation[]>>(
       "/vendor-portal/surveys",
-      { params: { page, pageSize: 100 }, signal }
+      { params: { page, pageSize: 500 }, signal }
     );
     items.push(...data.data);
     totalPages = data.meta?.totalPages ?? page;

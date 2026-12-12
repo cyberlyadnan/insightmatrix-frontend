@@ -1,5 +1,9 @@
 "use client";
 
+import { parseApiError } from "@/services/api/errors";
+
+import { ErrorState } from "@/components/shared/ErrorState";
+
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -191,7 +195,7 @@ export default function VendorHourlyReportsPage() {
     [dateRange.dateFrom, dateRange.dateTo, allocationId, country, status, tzOffsetMinutes]
   );
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+  const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: queryKeys.vendorPortalReports.hourly(queryParams),
     queryFn: () => getVendorHourlyReport(queryParams),
     placeholderData: (prev) => prev,
@@ -710,9 +714,11 @@ export default function VendorHourlyReportsPage() {
               </p>
             </div>
           ) : isError ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-center text-sm font-medium text-rose-700">
-              Could not load hourly report. Please click Refresh to try again.
-            </div>
+            <ErrorState
+              title="Could not load hourly report"
+              message={parseApiError(error)}
+              onRetry={() => void refetch()}
+            />
           ) : activeTab === "market" && tableRows.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 py-14 text-center">
               <Layers className="mx-auto h-10 w-10 text-slate-300 mb-2" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorState } from "@/components/shared/ErrorState";
+
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -129,7 +131,7 @@ export default function VendorSurveyDetailPage() {
   const [copiedRaw, setCopiedRaw] = useState(false);
   const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, error, refetch, isLoading, isError } = useQuery({
     queryKey: queryKeys.vendorPortalSurveys.detail(allocationId),
     queryFn: () => getVendorPortalSurvey(allocationId),
     enabled: Boolean(allocationId),
@@ -181,7 +183,17 @@ export default function VendorSurveyDetailPage() {
     );
   }
 
-  if (isError || !allocation) {
+  if (isError) {
+    return (
+      <ErrorState
+        title="Could not load campaign allocation"
+        message={parseApiError(error)}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  if (!allocation) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center text-rose-700">
         <p className="font-bold text-base">Campaign allocation not found</p>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ErrorState } from "@/components/shared/ErrorState";
+
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +49,7 @@ import { cn } from "@/lib/utils";
 import { parseApiError } from "@/services/api/errors";
 import {
   acceptVendorPortalSurvey,
-  listVendorPortalSurveys,
+  listAllVendorPortalSurveys,
   rejectVendorPortalSurvey,
 } from "@/services/vendor-portal/vendor-surveys-api";
 import { queryKeys } from "@/services/queries";
@@ -115,9 +117,9 @@ export default function VendorSurveysPage() {
   const [rejectTarget, setRejectTarget] = useState<VendorPortalAllocation | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: queryKeys.vendorPortalSurveys.list({ pageSize: 100 }),
-    queryFn: () => listVendorPortalSurveys({ pageSize: 100 }),
+  const { data, error, refetch, isLoading, isError } = useQuery({
+    queryKey: queryKeys.vendorPortalSurveys.list({ allPages: true }),
+    queryFn: ({ signal }) => listAllVendorPortalSurveys(signal),
   });
 
   const items = useMemo(() => data?.items ?? [], [data?.items]);
@@ -143,16 +145,22 @@ export default function VendorSurveysPage() {
 
   const bulkAcceptMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      let succeeded = 0;
+      const acceptedIds: string[] = [];
+      const failures: string[] = [];
       for (const id of ids) {
-        await acceptVendorPortalSurvey(id);
-        succeeded += 1;
+        try {
+          await acceptVendorPortalSurvey(id);
+          acceptedIds.push(id);
+        } catch (error) {
+          failures.push(parseApiError(error, "Could not accept allocation"));
+        }
       }
-      return succeeded;
+      return { acceptedIds, failures };
     },
-    onSuccess: async (count) => {
-      toast.success(`Accepted ${count} project${count === 1 ? "" : "s"}! Routing links unlocked.`);
-      setSelectedIds([]);
+    onSuccess: async ({ acceptedIds, failures }) => {
+      if (acceptedIds.length) toast.success(`Accepted ${acceptedIds.length} allocation(s).`);
+      if (failures.length) toast.error(`${failures.length} allocation(s) failed: ${failures[0]}`);
+      setSelectedIds((prev) => prev.filter((id) => !acceptedIds.includes(id)));
       await invalidateVendorSurveys();
     },
     onError: (err) => toast.error(parseApiError(err, "Some allocations could not be accepted")),
@@ -642,9 +650,11 @@ export default function VendorSurveysPage() {
           {isLoading ? (
             <AdminTableSkeleton rows={6} />
           ) : isError ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center text-sm text-rose-700 font-medium">
-              Could not load projects. Please try refreshing the page.
-            </div>
+            <ErrorState
+              title="Could not load assigned surveys"
+              message={parseApiError(error)}
+              onRetry={() => void refetch()}
+            />
           ) : filteredItems.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/40 p-12 text-center">
               <ClipboardList className="mx-auto h-10 w-10 text-slate-300 mb-3" />

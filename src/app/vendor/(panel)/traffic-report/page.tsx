@@ -1,5 +1,9 @@
 "use client";
 
+import { parseApiError } from "@/services/api/errors";
+
+import { ErrorState } from "@/components/shared/ErrorState";
+
 import React, { useDeferredValue, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -109,7 +113,7 @@ export default function VendorApiTrafficReportPage() {
     [dateRange.dateFrom, dateRange.dateTo, country, status, deferredSearch, page, pageSize]
   );
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+  const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: queryKeys.vendorPortalReports.traffic(queryParams),
     queryFn: () => getVendorApiTrafficReport(queryParams),
     placeholderData: (prev) => prev,
@@ -394,9 +398,11 @@ export default function VendorApiTrafficReportPage() {
           {isLoading ? (
             <AdminTableSkeleton rows={8} />
           ) : isError ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-center text-sm font-medium text-rose-700">
-              Could not load API traffic report. Please try refreshing.
-            </div>
+            <ErrorState
+              title="Could not load API traffic report"
+              message={parseApiError(error)}
+              onRetry={() => void refetch()}
+            />
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 py-14 text-center">
               <Activity className="mx-auto h-10 w-10 text-slate-300 mb-3" />

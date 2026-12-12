@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { parseApiError } from "@/services/api/errors";
 import { Loader2 } from "lucide-react";
 
 import { ROUTES } from "@/constants/routes";
@@ -16,7 +19,7 @@ export function VendorRoleGate({ children }: { children: React.ReactNode }) {
   const setVendor = useVendorAuthStore((s) => s.setVendor);
   const storeVendor = useVendorAuthStore((s) => s.vendor);
 
-  const { data, isLoading, isError, isFetched, isFetching } = useQuery({
+  const { data, error, refetch, isLoading, isError, isFetched, isFetching } = useQuery({
     queryKey: queryKeys.vendorAuth.profile,
     queryFn: vendorMeRequest,
     retry: false,
@@ -28,14 +31,26 @@ export function VendorRoleGate({ children }: { children: React.ReactNode }) {
     if (data) setVendor(data);
   }, [data, setVendor]);
 
+  const unauthorized = isAxiosError(error) && error.response?.status === 401;
+
   useEffect(() => {
-    if (isFetching) return;
-    if (!vendor && (isFetched || !storeVendor)) {
-      if (isError || (isFetched && !data && !storeVendor)) {
-        router.replace(`${ROUTES.vendor.login}?redirect=${encodeURIComponent(pathname)}`);
-      }
+    if (!isFetching && unauthorized) {
+      setVendor(null);
+      router.replace(`${ROUTES.vendor.login}?redirect=${encodeURIComponent(pathname)}`);
     }
-  }, [isFetching, isFetched, isError, vendor, data, storeVendor, router, pathname]);
+  }, [isFetching, unauthorized, setVendor, router, pathname]);
+
+  if (isError && !unauthorized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
+        <ErrorState
+          title="Unable to load vendor account"
+          message={parseApiError(error)}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
 
   if ((isLoading || isFetching || !isFetched) && !vendor) {
     return (
@@ -46,7 +61,7 @@ export function VendorRoleGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!vendor) {
+  if (!vendor || unauthorized) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50">
         <Loader2 className="h-9 w-9 animate-spin text-brand-primary" />

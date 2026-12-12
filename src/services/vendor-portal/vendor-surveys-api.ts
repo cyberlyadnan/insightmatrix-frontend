@@ -32,6 +32,23 @@ export async function getVendorPortalSurvey(allocationId: string) {
   return data.data;
 }
 
+/** The catalog filters and paginates locally, so load every API page. */
+export async function listAllVendorPortalSurveys(signal?: AbortSignal) {
+  const items: VendorPortalAllocation[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const { data } = await vendorApiClient.get<ApiEnvelope<VendorPortalAllocation[]>>(
+      "/vendor-portal/surveys",
+      { params: { page, pageSize: 100 }, signal }
+    );
+    items.push(...data.data);
+    totalPages = data.meta?.totalPages ?? page;
+    page += 1;
+  } while (page <= totalPages);
+  return { items };
+}
+
 export async function acceptVendorPortalSurvey(allocationId: string) {
   const { data } = await vendorApiClient.post<ApiEnvelope<VendorPortalAllocation>>(
     `/vendor-portal/surveys/${allocationId}/accept`

@@ -1,5 +1,9 @@
 "use client";
 
+import { parseApiError } from "@/services/api/errors";
+
+import { ErrorState } from "@/components/shared/ErrorState";
+
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -28,7 +32,7 @@ import { formatNumber } from "@/utils/format";
 export default function VendorLiveInventoryPage() {
   const [country, setCountry] = useState("");
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+  const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: queryKeys.vendorPortalReports.liveInventory({ country: country || undefined }),
     queryFn: () => getVendorLiveInventory({ country: country || undefined }),
     placeholderData: (prev) => prev,
@@ -224,9 +228,11 @@ export default function VendorLiveInventoryPage() {
           {isLoading ? (
             <AdminTableSkeleton rows={7} />
           ) : isError ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-center text-sm font-medium text-rose-700">
-              Could not load live inventory. Please try refreshing.
-            </div>
+            <ErrorState
+              title="Could not load live inventory"
+              message={parseApiError(error)}
+              onRetry={() => void refetch()}
+            />
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 py-14 text-center">
               <Globe className="mx-auto h-10 w-10 text-slate-300 mb-3" />

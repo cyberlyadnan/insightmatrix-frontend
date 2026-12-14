@@ -7,7 +7,6 @@ import {
   Activity,
   BarChart3,
   ClipboardList,
-  Code2,
   Globe,
   LayoutDashboard,
   LogOut,
@@ -89,13 +88,6 @@ const sidebarSections: SidebarSection[] = [
     title: "Integration & Setup",
     items: [
       {
-        name: "Integration Specs",
-        icon: Code2,
-        href: ROUTES.vendor.integration,
-        badge: "API",
-        badgeColor: "bg-blue-500/20 text-blue-300 border-blue-500/30",
-      },
-      {
         name: "S2S Postbacks",
         icon: Webhook,
         href: ROUTES.vendor.profile,
@@ -142,8 +134,6 @@ export default function VendorPanelLayout({ children }: { children: React.ReactN
     if (pathname === ROUTES.vendor.surveys) return ["Vendor Portal", "Assigned Surveys"];
     if (pathname.startsWith("/vendor/surveys/"))
       return ["Vendor Portal", "Surveys", "Allocation Details"];
-    if (pathname === ROUTES.vendor.integration)
-      return ["Vendor Portal", "Integration Specifications"];
     if (pathname === ROUTES.vendor.profile) return ["Vendor Portal", "Profile & Settings"];
     return ["Vendor Portal"];
   };
@@ -437,15 +427,6 @@ export default function VendorPanelLayout({ children }: { children: React.ReactN
 
             {/* Header Right Actions */}
             <div className="flex items-center gap-3">
-              {/* Integration Specs Page Link */}
-              <Link
-                href={ROUTES.vendor.integration}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 hover:border-gray-300 shadow-2xs transition"
-              >
-                <Code2 className="h-3.5 w-3.5 text-brand-primary" />
-                <span>Integration Specs</span>
-              </Link>
-
               {/* Live Status Pill */}
               <div className="hidden md:flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />

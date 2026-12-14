@@ -797,10 +797,10 @@ export default function VendorDashboardPage() {
         </div>
 
         <Link
-          href={ROUTES.vendor.integration}
+          href={ROUTES.vendor.profile}
           className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-black transition-colors shadow-sm"
         >
-          View Documentation
+          S2S Postback Settings
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>

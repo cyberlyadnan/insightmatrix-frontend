@@ -291,7 +291,7 @@ export default function AdminVendorAllocationsPage() {
                 <option value="">All vendors</option>
                 {(vendorsData?.items ?? []).map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.vendorCode}
+                    {v.companyName || v.vendorCode}
                   </option>
                 ))}
               </CustomDropdown>
@@ -449,6 +449,7 @@ export default function AdminVendorAllocationsPage() {
               totalPages={totalPages}
               total={meta?.total}
               pageSize={pageSize}
+              pageSizeOptions={[10, 20, 50, 100, 200, 500]}
               onPageChange={setPage}
               onPageSizeChange={(n) => {
                 setPageSize(n);

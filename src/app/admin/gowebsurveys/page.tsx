@@ -1219,7 +1219,7 @@ export default function GoWebSurveysAdminPage() {
                 {filteredSurveys.length.toLocaleString()} surveys
               </span>
               <span className="text-slate-300">·</span>
-              <div className="w-32">
+              <div className="w-36">
                 <CustomDropdown
                   value={String(pageSize)}
                   onValueChange={(v) => setPageSize(Number(v) || 50)}
@@ -1230,6 +1230,10 @@ export default function GoWebSurveysAdminPage() {
                   <option value="50">50 / page</option>
                   <option value="100">100 / page</option>
                   <option value="250">250 / page</option>
+                  <option value="500">500 / page</option>
+                  <option value="1000">1000 / page</option>
+                  <option value="1500">1500 / page</option>
+                  <option value="2000">2000 / page</option>
                 </CustomDropdown>
               </div>
             </div>

@@ -75,15 +75,30 @@ export async function createVendorAllocationsBatch(
   failed: number;
   errors: string[];
 }> {
-  const { data } = await apiClient.post<
-    ApiEnvelope<{
-      created: VendorSurveyAllocation[];
-      skipped: number;
-      failed: number;
-      errors: string[];
-    }>
-  >("/vendor-allocations/batch", { allocations }, { timeout: 120_000 });
-  return data.data;
+  const BATCH_CHUNK_SIZE = 500;
+  const created: VendorSurveyAllocation[] = [];
+  let skipped = 0;
+  let failed = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < allocations.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = allocations.slice(i, i + BATCH_CHUNK_SIZE);
+    const { data } = await apiClient.post<
+      ApiEnvelope<{
+        created: VendorSurveyAllocation[];
+        skipped: number;
+        failed: number;
+        errors: string[];
+      }>
+    >("/vendor-allocations/batch", { allocations: chunk }, { timeout: 180_000 });
+
+    if (data.data?.created?.length) created.push(...data.data.created);
+    skipped += data.data?.skipped ?? 0;
+    failed += data.data?.failed ?? 0;
+    if (data.data?.errors?.length) errors.push(...data.data.errors);
+  }
+
+  return { created, skipped, failed, errors };
 }
 
 export async function batchDeleteVendorAllocations(

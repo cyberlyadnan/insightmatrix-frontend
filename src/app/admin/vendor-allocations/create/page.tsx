@@ -51,7 +51,8 @@ export default function CreateVendorAllocationPage() {
     onSuccess: (res) => {
       const allocations = res.created;
       const skipped = res.skipped ?? 0;
-      if (skipped > 0) toast.info(`Skipped ${skipped} survey(s) already assigned to this vendor.`);
+      if (skipped > 0)
+        toast.info(`Skipped ${skipped} survey–vendor allocation(s) that were already assigned.`);
       if (allocations.length > 0) {
         crmToast.saved();
       }
@@ -111,8 +112,8 @@ export default function CreateVendorAllocationPage() {
           Assign Active Surveys to Vendor Partner
         </h1>
         <p className="text-sm text-gray-500">
-          Only active surveys are listed and eligible for assignment. Select active survey(s) and a
-          vendor partner to generate dedicated routing links (ALLOC-xxxx).
+          Only active surveys are listed and eligible for assignment. Select active survey(s) and
+          one or more vendor partners to generate dedicated routing links (ALLOC-xxxx).
         </p>
       </div>
 

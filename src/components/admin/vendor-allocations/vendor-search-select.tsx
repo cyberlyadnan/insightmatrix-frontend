@@ -3,13 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
-  Building2,
   Check,
+  CheckSquare,
   ChevronDown,
-  Mail,
   Search,
   SlidersHorizontal,
-  User,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,8 +16,8 @@ import type { Vendor } from "@/types/vendor";
 export type VendorItem = Vendor;
 
 type VendorSearchSelectProps = {
-  value: string;
-  onChange: (vendorId: string, vendor?: VendorItem) => void;
+  values: string[];
+  onChange: (vendorIds: string[], vendors?: VendorItem[]) => void;
   vendors: VendorItem[];
   disabled?: boolean;
   required?: boolean;
@@ -50,7 +48,7 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; dotClas
 };
 
 export function VendorSearchSelect({
-  value,
+  values,
   onChange,
   vendors,
   disabled = false,
@@ -63,7 +61,11 @@ export function VendorSearchSelect({
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedVendor = useMemo(() => vendors.find((v) => v.id === value), [vendors, value]);
+  const selectedSet = useMemo(() => new Set(values), [values]);
+  const selectedVendors = useMemo(
+    () => vendors.filter((v) => selectedSet.has(v.id)),
+    [vendors, selectedSet]
+  );
 
   const handleClose = () => {
     setOpen(false);
@@ -80,7 +82,6 @@ export function VendorSearchSelect({
     }
   };
 
-  // Close on outside click or ESC
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (!containerRef.current?.contains(e.target as Node)) {
@@ -100,7 +101,6 @@ export function VendorSearchSelect({
     };
   }, []);
 
-  // Focus search when dropdown opens
   useEffect(() => {
     if (open) {
       const timer = setTimeout(() => {
@@ -110,7 +110,6 @@ export function VendorSearchSelect({
     }
   }, [open]);
 
-  // Unique status counts
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: vendors.length };
     for (const v of vendors) {
@@ -120,7 +119,6 @@ export function VendorSearchSelect({
     return counts;
   }, [vendors]);
 
-  // Filtered vendors
   const filteredVendors = useMemo(() => {
     const q = search.trim().toLowerCase();
     return vendors.filter((v) => {
@@ -139,24 +137,44 @@ export function VendorSearchSelect({
     });
   }, [vendors, search, statusFilter]);
 
-  const handleSelect = (vendor: VendorItem) => {
-    onChange(vendor.id, vendor);
-    setOpen(false);
+  const assignableFiltered = useMemo(
+    () => filteredVendors.filter((v) => v.status !== "suspended"),
+    [filteredVendors]
+  );
+
+  const handleToggleVendor = (vendor: VendorItem) => {
+    if (vendor.status === "suspended") return;
+    const next = selectedSet.has(vendor.id)
+      ? values.filter((id) => id !== vendor.id)
+      : [...values, vendor.id];
+    const nextSet = new Set(next);
+    onChange(
+      next,
+      vendors.filter((v) => nextSet.has(v.id))
+    );
   };
 
-  const handleClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleSelectAllFiltered = () => {
+    const nextSet = new Set([...values, ...assignableFiltered.map((v) => v.id)]);
+    const next = Array.from(nextSet);
+    onChange(
+      next,
+      vendors.filter((v) => nextSet.has(v.id))
+    );
+  };
+
+  const handleClearAll = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (disabled) return;
-    onChange("", undefined);
+    onChange([], []);
   };
 
   return (
     <div ref={containerRef} className="relative space-y-2">
-      {/* Hidden input for HTML form validation */}
       {required && (
         <input
           type="text"
-          value={value}
+          value={values.length > 0 ? "selected" : ""}
           onChange={() => {}}
           required={required}
           className="sr-only"
@@ -181,69 +199,42 @@ export function VendorSearchSelect({
           error && "border-rose-300 ring-rose-50"
         )}
       >
-        {selectedVendor ? (
-          <div className="flex items-center justify-between p-3 min-h-[56px] gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex-shrink-0 h-10 w-10 rounded-lg bg-teal-50 border border-teal-100/80 flex items-center justify-center text-teal-600 font-bold text-xs">
-                <Building2 className="h-5 w-5 text-teal-600" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
-                    {selectedVendor.vendorCode}
+        {values.length > 0 ? (
+          <div className="flex items-center justify-between p-3 min-h-[52px] gap-3">
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 font-bold text-xs border border-teal-200">
+                <CheckSquare className="h-3.5 w-3.5 text-teal-600" />
+                {values.length} {values.length === 1 ? "Vendor" : "Vendors"} Selected
+              </span>
+
+              {selectedVendors.slice(0, 3).map((v) => (
+                <span
+                  key={v.id}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-gray-800 text-xs font-medium border border-gray-200 max-w-[180px] truncate"
+                >
+                  <span className="font-mono text-[11px] font-bold text-teal-700">
+                    {v.vendorCode}
                   </span>
-                  <span className="font-semibold text-gray-900 text-sm truncate">
-                    {selectedVendor.companyName}
-                  </span>
-                  {selectedVendor.status && (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border",
-                        STATUS_CONFIG[selectedVendor.status]?.badgeClass ||
-                          "bg-gray-100 text-gray-700"
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          STATUS_CONFIG[selectedVendor.status]?.dotClass || "bg-gray-400"
-                        )}
-                      />
-                      {STATUS_CONFIG[selectedVendor.status]?.label || selectedVendor.status}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3 text-xs text-gray-500 mt-1 flex-wrap">
-                  {selectedVendor.contactPerson && (
-                    <span className="flex items-center gap-1 text-gray-600">
-                      <User className="h-3.5 w-3.5 text-gray-400" />
-                      {selectedVendor.contactPerson}
-                    </span>
-                  )}
-                  {selectedVendor.email && (
-                    <span className="flex items-center gap-1 text-gray-500">
-                      <Mail className="h-3.5 w-3.5 text-gray-400" />
-                      {selectedVendor.email}
-                    </span>
-                  )}
-                  {typeof selectedVendor.totalCompletes === "number" && (
-                    <span className="font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
-                      {selectedVendor.totalCompletes.toLocaleString()} completes
-                    </span>
-                  )}
-                </div>
-              </div>
+                  <span className="truncate">{v.companyName}</span>
+                </span>
+              ))}
+
+              {values.length > 3 && (
+                <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
+                  +{values.length - 3} more
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 flex-shrink-0">
               {!disabled && (
                 <button
                   type="button"
-                  onClick={handleClear}
-                  title="Clear vendor selection"
-                  className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
+                  onClick={handleClearAll}
+                  title="Clear all vendor selections"
+                  className="px-2 py-1 text-xs font-semibold text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-md transition"
                 >
-                  <X className="h-4 w-4" />
+                  Clear all
                 </button>
               )}
               <div className="p-1 text-gray-400">
@@ -260,7 +251,9 @@ export function VendorSearchSelect({
           <div className="flex items-center justify-between p-3.5 min-h-[50px]">
             <div className="flex items-center gap-2.5 text-gray-500 text-sm">
               <Search className="h-4 w-4 text-gray-400" />
-              <span>Select vendor partner ({vendors.length} available)…</span>
+              <span>
+                Select vendor partners ({vendors.length} available — click to select multiple)…
+              </span>
             </div>
             <ChevronDown
               className={cn(
@@ -274,14 +267,14 @@ export function VendorSearchSelect({
 
       {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
 
-      {/* Floating Search & Dropdown Popover */}
+      {/* Floating Search & Multi-Select Popover */}
       {open && !disabled && (
         <div
           id="vendor-options-list"
           className="absolute z-50 left-0 right-0 top-full mt-1.5 rounded-2xl border border-gray-200 bg-white shadow-xl overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150"
         >
           {/* Search Header */}
-          <div className="p-3 border-b border-gray-100 bg-gray-50/70 space-y-2">
+          <div className="p-3 border-b border-gray-100 bg-gray-50/70 space-y-2.5">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
@@ -303,40 +296,62 @@ export function VendorSearchSelect({
               )}
             </div>
 
-            {/* Quick Status Filter Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto text-xs scrollbar-none pt-0.5">
-              <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider pl-1 flex items-center gap-1">
-                <SlidersHorizontal className="h-3 w-3" />
-                Status:
-              </span>
-              {(["all", "active", "paused", "suspended"] as const).map((st) => {
-                const count = statusCounts[st] ?? 0;
-                if (st !== "all" && count === 0) return null;
-                const active = statusFilter === st;
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg font-medium transition whitespace-nowrap flex items-center gap-1.5 text-xs",
-                      active
-                        ? "bg-gray-900 text-white shadow-xs"
-                        : "bg-white text-gray-600 border border-gray-200/80 hover:bg-gray-100"
-                    )}
-                  >
-                    <span className="capitalize">{st}</span>
-                    <span
+            {/* Quick Status Filter Tabs + Bulk Selection */}
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider pl-1 flex items-center gap-1">
+                  <SlidersHorizontal className="h-3 w-3" />
+                  Status:
+                </span>
+                {(["all", "active", "paused", "suspended"] as const).map((st) => {
+                  const count = statusCounts[st] ?? 0;
+                  if (st !== "all" && count === 0) return null;
+                  const active = statusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
                       className={cn(
-                        "px-1 py-0.2 rounded-full text-[10px] font-semibold",
-                        active ? "bg-gray-800 text-gray-200" : "bg-gray-100 text-gray-500"
+                        "px-2.5 py-1 rounded-lg font-medium transition whitespace-nowrap flex items-center gap-1.5 text-xs",
+                        active
+                          ? "bg-gray-900 text-white shadow-xs"
+                          : "bg-white text-gray-600 border border-gray-200/80 hover:bg-gray-100"
                       )}
                     >
-                      {count}
-                    </span>
+                      <span className="capitalize">{st}</span>
+                      <span
+                        className={cn(
+                          "px-1 py-0.2 rounded-full text-[10px] font-semibold",
+                          active ? "bg-gray-800 text-gray-200" : "bg-gray-100 text-gray-500"
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSelectAllFiltered}
+                  disabled={assignableFiltered.length === 0}
+                  className="text-xs font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg border border-teal-200 transition disabled:opacity-40"
+                >
+                  Select All Filtered ({assignableFiltered.length})
+                </button>
+                {values.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleClearAll()}
+                    className="text-xs font-semibold text-gray-500 hover:text-gray-700 px-2 py-1 rounded-lg hover:bg-gray-100 transition"
+                  >
+                    Deselect All
                   </button>
-                );
-              })}
+                )}
+              </div>
             </div>
           </div>
 
@@ -366,43 +381,42 @@ export function VendorSearchSelect({
               </div>
             ) : (
               filteredVendors.map((vendor) => {
-                const isSelected = vendor.id === value;
+                const isSelected = selectedSet.has(vendor.id);
+                const isSuspended = vendor.status === "suspended";
                 const statusCfg = STATUS_CONFIG[vendor.status || "active"] || STATUS_CONFIG.active;
 
                 return (
                   <div
                     key={vendor.id}
-                    onClick={() => handleSelect(vendor)}
+                    onClick={() => handleToggleVendor(vendor)}
                     className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all my-0.5",
-                      isSelected
-                        ? "bg-teal-50/70 border border-teal-200/80 text-gray-900"
-                        : "hover:bg-gray-50/90 border border-transparent text-gray-700"
+                      "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all my-0.5",
+                      isSuspended
+                        ? "opacity-55 cursor-not-allowed bg-gray-50/50 border border-transparent text-gray-500"
+                        : isSelected
+                          ? "bg-teal-50/70 border border-teal-200/80 text-gray-900 cursor-pointer"
+                          : "hover:bg-gray-50/90 border border-transparent text-gray-700 cursor-pointer"
                     )}
                   >
-                    {/* Radio Checkmark */}
                     <div className="shrink-0 flex items-center justify-center">
                       {isSelected ? (
-                        <div className="h-5 w-5 rounded-full bg-brand-primary text-white flex items-center justify-center shadow-2xs">
+                        <div className="h-5 w-5 rounded-md bg-teal-600 text-white flex items-center justify-center shadow-2xs">
                           <Check className="h-3.5 w-3.5 stroke-[3]" />
                         </div>
                       ) : (
-                        <div className="h-5 w-5 rounded-full border-2 border-gray-300 bg-white" />
+                        <div className="h-5 w-5 rounded-md border-2 border-gray-300 bg-white" />
                       )}
                     </div>
 
-                    {/* Monospace Vendor Code Badge */}
                     <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
                       {vendor.vendorCode}
                     </span>
 
-                    {/* Company Name */}
                     <span className="text-sm font-semibold text-gray-900 truncate flex-1 min-w-0">
                       {vendor.companyName}
                     </span>
 
-                    {/* Contact & Email */}
-                    <span className="text-xs text-gray-500 shrink-0 inline-flex items-center gap-2 font-medium max-w-[200px] truncate hidden sm:inline-flex">
+                    <span className="text-xs text-gray-500 shrink-0 items-center gap-2 font-medium max-w-[200px] truncate hidden sm:inline-flex">
                       {vendor.contactPerson && (
                         <span className="truncate">{vendor.contactPerson}</span>
                       )}
@@ -411,14 +425,12 @@ export function VendorSearchSelect({
                       )}
                     </span>
 
-                    {/* Completes count */}
                     {typeof vendor.totalCompletes === "number" ? (
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0 border border-slate-200">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0 border border-slate-200 hidden md:inline-flex">
                         {vendor.totalCompletes.toLocaleString()} completes
                       </span>
                     ) : null}
 
-                    {/* Status Badge */}
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
@@ -434,12 +446,19 @@ export function VendorSearchSelect({
             )}
           </div>
 
-          {/* Footer showing total info */}
+          {/* Footer */}
           <div className="p-2.5 px-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
             <span>
-              Showing {filteredVendors.length} of {vendors.length} vendors
+              Showing {filteredVendors.length} of {vendors.length} vendors ·{" "}
+              <strong className="text-teal-700">{values.length} selected</strong>
             </span>
-            <span className="text-gray-400 text-[11px]">Click any vendor to select</span>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="px-3 py-1 bg-gray-900 text-white font-semibold rounded-lg text-xs hover:bg-gray-800 transition"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

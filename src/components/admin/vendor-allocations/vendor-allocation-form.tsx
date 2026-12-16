@@ -26,7 +26,7 @@ import { VendorSearchSelect } from "./vendor-search-select";
 
 export type VendorAllocationFormValues = {
   panelSurveyIds: string[];
-  vendorId: string;
+  vendorIds: string[];
   allocatedQuota: number;
   vendorCpi: number;
   clientCpi: number;
@@ -38,7 +38,10 @@ export type VendorAllocationFormValues = {
 type Props = {
   surveys: PanelSurvey[];
   vendors: Vendor[];
-  initialValues?: Partial<VendorAllocationFormValues> & { panelSurveyId?: string };
+  initialValues?: Partial<VendorAllocationFormValues> & {
+    panelSurveyId?: string;
+    vendorId?: string;
+  };
   surveyLocked?: boolean;
   maxQuota?: number;
   isSubmitting?: boolean;
@@ -51,7 +54,7 @@ type Props = {
 
 const defaultValues: VendorAllocationFormValues = {
   panelSurveyIds: [],
-  vendorId: "",
+  vendorIds: [],
   allocatedQuota: 10,
   vendorCpi: 0,
   clientCpi: 0,
@@ -76,7 +79,7 @@ export function VendorAllocationForm({
   cancelHref = ROUTES.admin.vendorAllocations,
   onSubmit,
 }: Props) {
-  // Support legacy panelSurveyId if passed in initialValues
+  // Support legacy panelSurveyId / vendorId if passed in initialValues
   const initialSurveyIds: string[] =
     initialValues?.panelSurveyIds && initialValues.panelSurveyIds.length > 0
       ? initialValues.panelSurveyIds
@@ -84,10 +87,18 @@ export function VendorAllocationForm({
         ? [initialValues.panelSurveyId]
         : [];
 
+  const initialVendorIds: string[] =
+    initialValues?.vendorIds && initialValues.vendorIds.length > 0
+      ? initialValues.vendorIds
+      : initialValues?.vendorId
+        ? [initialValues.vendorId]
+        : [];
+
   const [values, setValues] = useState<VendorAllocationFormValues>({
     ...defaultValues,
     ...initialValues,
     panelSurveyIds: initialSurveyIds,
+    vendorIds: initialVendorIds,
   });
 
   const [quotaMode, setQuotaMode] = useState<"full" | "custom">(
@@ -96,7 +107,7 @@ export function VendorAllocationForm({
   const [sourceFilter, setSourceFilter] = useState<SurveySourceFilter>("all");
   const [formErrors, setFormErrors] = useState<{
     panelSurveyIds?: string;
-    vendorId?: string;
+    vendorIds?: string;
     allocatedQuota?: string;
   }>({});
 
@@ -104,9 +115,28 @@ export function VendorAllocationForm({
   const gowebSurveysCount = useMemo(() => surveys.filter(isGoWebSurvey).length, [surveys]);
   const otherSurveysCount = surveys.length - sherpaSurveysCount - gowebSurveysCount;
 
+  const sourceFilteredSurveys = useMemo(() => {
+    if (sourceFilter === "sherpa") return surveys.filter(isSurveySherpaSurvey);
+    if (sourceFilter === "goweb") return surveys.filter(isGoWebSurvey);
+    if (sourceFilter === "other") {
+      return surveys.filter((s) => !isSurveySherpaSurvey(s) && !isGoWebSurvey(s));
+    }
+    return surveys;
+  }, [surveys, sourceFilter]);
+
+  const assignableVendors = useMemo(
+    () => vendors.filter((v) => v.status !== "suspended"),
+    [vendors]
+  );
+
   const selectedSurveys = useMemo(
     () => surveys.filter((s) => values.panelSurveyIds.includes(s.id)),
     [surveys, values.panelSurveyIds]
+  );
+
+  const selectedVendors = useMemo(
+    () => vendors.filter((v) => values.vendorIds.includes(v.id)),
+    [vendors, values.vendorIds]
   );
 
   const maxRemainingQuota = useMemo(() => {
@@ -135,10 +165,12 @@ export function VendorAllocationForm({
   // Commercial / Margin Calculations
   const clientCpi = Number(values.clientCpi) || 0;
   const vendorCpi = Number(values.vendorCpi) || 0;
-  const totalCompletesAllSurveys = perSurveyQuotaAssignments.reduce(
+  const vendorMultiplier = Math.max(1, selectedVendors.length);
+  const totalCompletesPerVendor = perSurveyQuotaAssignments.reduce(
     (sum, item) => sum + item.assignedQuota,
     0
   );
+  const totalCompletesAllSurveys = totalCompletesPerVendor * vendorMultiplier;
 
   const marginPerComplete = clientCpi - vendorCpi;
   const marginPercent = clientCpi > 0 ? (marginPerComplete / clientCpi) * 100 : 0;
@@ -162,9 +194,19 @@ export function VendorAllocationForm({
     }));
   };
 
-  const handleVendorChange = (vendorId: string) => {
-    setFormErrors((prev) => ({ ...prev, vendorId: undefined }));
-    setValues((v) => ({ ...v, vendorId }));
+  const handleVendorsChange = (vendorIds: string[]) => {
+    setFormErrors((prev) => ({ ...prev, vendorIds: undefined }));
+    setValues((v) => ({ ...v, vendorIds }));
+  };
+
+  const handleSelectAllFilteredSurveys = () => {
+    if (surveyLocked) return;
+    const ids = sourceFilteredSurveys.map((s) => s.id);
+    handleSurveysChange(ids, sourceFilteredSurveys);
+  };
+
+  const handleSelectAllAssignableVendors = () => {
+    handleVendorsChange(assignableVendors.map((v) => v.id));
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -174,8 +216,10 @@ export function VendorAllocationForm({
     if (values.panelSurveyIds.length === 0) {
       errors.panelSurveyIds = "Please select at least one survey to allocate";
     }
-    if (!values.vendorId) {
-      errors.vendorId = "Please select a vendor partner";
+    if (values.vendorIds.length === 0) {
+      errors.vendorIds = "Please select at least one vendor partner";
+    } else if (selectedVendors.some((v) => v.status === "suspended")) {
+      errors.vendorIds = "Remove suspended vendor partners before allocating";
     }
     if (
       values.panelSurveyIds.some(
@@ -203,25 +247,28 @@ export function VendorAllocationForm({
 
     const continueEditing = getFormSubmitIntent(e) === "continue";
 
-    // Prepare individual payload for each selected survey
-    const payloads: CreateVendorAllocationPayload[] = values.panelSurveyIds.map((surveyId) => {
+    // Prepare individual payload for every (survey, vendor) pair
+    const payloads: CreateVendorAllocationPayload[] = [];
+    for (const surveyId of values.panelSurveyIds) {
       const survey = surveys.find((s) => s.id === surveyId);
       const fullCap = resolveSurveyFullQuota(survey);
       const allocatedQuota =
         quotaMode === "full"
           ? fullCap
           : Math.min(Math.max(1, Number(values.allocatedQuota) || 1), fullCap);
-      return {
-        panelSurveyId: surveyId,
-        vendorId: values.vendorId,
-        allocatedQuota,
-        vendorCpi: values.vendorCpi || undefined,
-        clientCpi: values.clientCpi || undefined,
-        startDate: values.startDate || null,
-        endDate: values.endDate || null,
-        notes: values.notes.trim() || undefined,
-      };
-    });
+      for (const vendorId of values.vendorIds) {
+        payloads.push({
+          panelSurveyId: surveyId,
+          vendorId,
+          allocatedQuota,
+          vendorCpi: values.vendorCpi || undefined,
+          clientCpi: values.clientCpi || undefined,
+          startDate: values.startDate || null,
+          endDate: values.endDate || null,
+          notes: values.notes.trim() || undefined,
+        });
+      }
+    }
 
     onSubmit(payloads, { continueEditing });
   };
@@ -230,9 +277,14 @@ export function VendorAllocationForm({
     "mt-1.5 w-full rounded-xl border border-gray-200 h-11 px-3.5 text-sm text-gray-900 bg-white placeholder:text-gray-400 focus:outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15 transition";
 
   const numSurveys = values.panelSurveyIds.length;
-  const saveLabel = numSurveys > 1 ? `Create ${numSurveys} Allocations` : "Create Allocation";
+  const numVendors = values.vendorIds.length;
+  const totalAllocations = numSurveys * numVendors;
+  const saveLabel =
+    totalAllocations > 1 ? `Create ${totalAllocations} Allocations` : "Create Allocation";
   const continueLabel =
-    numSurveys > 1 ? `Create ${numSurveys} Allocations & Continue` : "Create & View Details";
+    totalAllocations > 1
+      ? `Create ${totalAllocations} Allocations & Continue`
+      : "Create & View Details";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
@@ -360,17 +412,40 @@ export function VendorAllocationForm({
 
         {/* Multi-Survey Picker */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-gray-800">
-              Active Panel Surveys <span className="text-rose-500">*</span>
-            </label>
-            <span className="text-xs text-indigo-600 font-medium">
-              {sourceFilter === "sherpa"
-                ? "Showing active SurveySherpa surveys only · Multi-selection enabled"
-                : sourceFilter === "goweb"
-                  ? "Showing active GoWebSurveys surveys only · Multi-selection enabled"
-                  : "Active surveys only · Multi-selection enabled (select multiple at once)"}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-sm font-semibold text-gray-800">
+                Active Panel Surveys <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-xs text-indigo-600 font-medium">
+                {sourceFilter === "sherpa"
+                  ? "Showing active SurveySherpa surveys only · Multi-selection enabled"
+                  : sourceFilter === "goweb"
+                    ? "Showing active GoWebSurveys surveys only · Multi-selection enabled"
+                    : "Active surveys only · Multi-selection enabled (select multiple at once)"}
+              </span>
+            </div>
+            {!surveyLocked && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleSelectAllFilteredSurveys}
+                  disabled={sourceFilteredSurveys.length === 0}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition disabled:opacity-40"
+                >
+                  Select All Surveys ({sourceFilteredSurveys.length})
+                </button>
+                {numSurveys > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSurveysChange([], [])}
+                    className="px-2 py-1 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 border border-gray-200 transition"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <SurveySearchSelect
             values={values.panelSurveyIds}
@@ -384,38 +459,61 @@ export function VendorAllocationForm({
           />
         </div>
 
-        {/* Vendor Picker */}
+        {/* Multi-Vendor Picker */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-gray-800">
-              Vendor Partner <span className="text-rose-500">*</span>
-            </label>
-            <span className="text-xs text-gray-500">
-              Searchable by company name, vendor code, or contact email
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label className="block text-sm font-semibold text-gray-800">
+                Vendor Partners <span className="text-rose-500">*</span>
+              </label>
+              <span className="text-xs text-gray-500">
+                Multi-selection enabled · Search by company name, vendor code, or email
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSelectAllAssignableVendors}
+                disabled={assignableVendors.length === 0}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition disabled:opacity-40"
+              >
+                Select All Vendors ({assignableVendors.length})
+              </button>
+              {numVendors > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleVendorsChange([])}
+                  className="px-2 py-1 rounded-lg text-xs font-semibold text-gray-600 hover:bg-gray-100 border border-gray-200 transition"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
           <VendorSearchSelect
-            value={values.vendorId}
-            onChange={handleVendorChange}
+            values={values.vendorIds}
+            onChange={handleVendorsChange}
             vendors={vendors}
             required
-            error={formErrors.vendorId}
+            error={formErrors.vendorIds}
           />
         </div>
       </div>
 
       {/* SECTION 2: Quota & Commercial Terms */}
       <div className="space-y-5">
-        <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+        <div className="flex items-center justify-between pb-2 border-b border-gray-100 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-primary text-white text-xs font-bold">
               2
             </span>
             <h2 className="text-base font-bold text-gray-900">Quota & Commercial Terms</h2>
           </div>
-          {numSurveys > 1 && (
+          {totalAllocations > 1 && (
             <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
-              Applied to each of the {numSurveys} selected surveys
+              Creates {totalAllocations.toLocaleString()} allocations ({numSurveys}{" "}
+              {numSurveys === 1 ? "survey" : "surveys"} × {numVendors}{" "}
+              {numVendors === 1 ? "vendor" : "vendors"})
             </span>
           )}
         </div>
@@ -461,8 +559,8 @@ export function VendorAllocationForm({
                   {selectedSurveys.length === 0
                     ? "Full survey quota (auto)"
                     : selectedSurveys.length === 1
-                      ? `${totalCompletesAllSurveys.toLocaleString()} (Full Quota)`
-                      : `Full Quota of Each (${totalCompletesAllSurveys.toLocaleString()} total)`}
+                      ? `${totalCompletesPerVendor.toLocaleString()} (Full Quota)`
+                      : `Full Quota of Each (${totalCompletesPerVendor.toLocaleString()} / vendor)`}
                 </span>
                 <span className="text-[11px] font-semibold text-indigo-600">Auto</span>
               </div>
@@ -492,8 +590,11 @@ export function VendorAllocationForm({
               </p>
               {numSurveys > 0 && (
                 <p className="font-semibold text-indigo-600">
-                  Total completes: {totalCompletesAllSurveys.toLocaleString()} across {numSurveys}{" "}
+                  Per vendor: {totalCompletesPerVendor.toLocaleString()} across {numSurveys}{" "}
                   {numSurveys === 1 ? "survey" : "surveys"}
+                  {numVendors > 1
+                    ? ` · ${totalCompletesAllSurveys.toLocaleString()} combined across ${numVendors} vendors`
+                    : ""}
                 </p>
               )}
             </div>
@@ -597,7 +698,7 @@ export function VendorAllocationForm({
                 />
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                   Commercial Margin Overview{" "}
-                  {numSurveys > 1 ? `(${numSurveys} Surveys Combined)` : ""}
+                  {totalAllocations > 1 ? `(${totalAllocations} Allocations Combined)` : ""}
                 </h4>
               </div>
 
@@ -732,8 +833,8 @@ export function VendorAllocationForm({
               Automated Gateway Security Routing (ALLOC-xxxx)
             </p>
             <p className="leading-relaxed">
-              {numSurveys > 1
-                ? `A separate, isolated routing link (ALLOC-xxxx) with dedicated tracking token will be generated sequentially in the background for each of the ${numSurveys} selected surveys.`
+              {totalAllocations > 1
+                ? `A separate, isolated routing link (ALLOC-xxxx) with dedicated tracking token will be generated for each of the ${totalAllocations} survey × vendor allocations.`
                 : "Upon creation, an isolated routing link will be generated with SHA-256 session token masking."}{" "}
               The vendor partner receives only the secure routing gateway links and never has
               visibility into raw supplier URLs or redirect parameters.

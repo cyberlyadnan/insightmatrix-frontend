@@ -322,12 +322,12 @@ export function SurveySearchSelect({
               <Search className="h-4 w-4 text-gray-400" />
               <span>
                 {sourceFilter === "sherpa"
-                  ? `Select SurveySherpa surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
+                  ? `Select active SurveySherpa surveys (${sourceFilteredSurveys.length} active — click to select multiple)…`
                   : sourceFilter === "goweb"
-                    ? `Select GoWebSurveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
+                    ? `Select active GoWebSurveys (${sourceFilteredSurveys.length} active — click to select multiple)…`
                     : sourceFilter === "other"
-                      ? `Select direct/other surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`
-                      : `Select surveys (${sourceFilteredSurveys.length} available — click to select multiple)…`}
+                      ? `Select active direct/other surveys (${sourceFilteredSurveys.length} active — click to select multiple)…`
+                      : `Select active surveys (${sourceFilteredSurveys.length} active — click to select multiple)…`}
               </span>
             </div>
             <ChevronDown

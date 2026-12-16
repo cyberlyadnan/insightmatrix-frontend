@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,10 +25,10 @@ export default function CreateVendorAllocationPage() {
   const preselectedSurveyId = searchParams.get("surveyId") ?? "";
   const continueRef = useRef(false);
 
-  // Fetch ALL survey pages without status filtering so every Global/Sherpa/GoWeb survey is selectable
+  // Fetch ONLY active survey pages so inactive/paused/completed/draft surveys cannot be assigned
   const { data: surveysData, isLoading: surveysLoading } = useQuery({
-    queryKey: [...queryKeys.panelSurveys.all, "all-catalog"],
-    queryFn: () => listAllPanelSurveys(),
+    queryKey: [...queryKeys.panelSurveys.all, "all-active-catalog"],
+    queryFn: () => listAllPanelSurveys({ surveyStatus: "active" }),
   });
 
   // Fetch ALL vendor pages without status filtering so every vendor partner is selectable
@@ -37,7 +37,13 @@ export default function CreateVendorAllocationPage() {
     queryFn: () => listAllVendors(),
   });
 
-  const surveys = surveysData?.items ?? [];
+  const surveys = useMemo(
+    () => (surveysData?.items ?? []).filter((s) => s.surveyStatus === "active"),
+    [surveysData?.items]
+  );
+
+  const preselectedIsActive =
+    Boolean(preselectedSurveyId) && surveys.some((s) => s.id === preselectedSurveyId);
 
   const createBatchMut = useMutation({
     mutationFn: (payloads: CreateVendorAllocationPayload[]) =>
@@ -102,11 +108,11 @@ export default function CreateVendorAllocationPage() {
           New assignment
         </p>
         <h1 className="text-2xl font-black tracking-tight text-gray-900">
-          Assign Survey to Vendor Partner
+          Assign Active Surveys to Vendor Partner
         </h1>
         <p className="text-sm text-gray-500">
-          Select surveys and a vendor partner. Dedicated routing links (ALLOC-xxxx) will be
-          generated automatically.
+          Only active surveys are listed and eligible for assignment. Select active survey(s) and a
+          vendor partner to generate dedicated routing links (ALLOC-xxxx).
         </p>
       </div>
 
@@ -123,17 +129,25 @@ export default function CreateVendorAllocationPage() {
             </p>
           </div>
         ) : (
-          <VendorAllocationForm
-            surveys={surveys}
-            vendors={vendors}
-            surveyLocked={Boolean(preselectedSurveyId)}
-            initialValues={{ panelSurveyId: preselectedSurveyId }}
-            isSubmitting={createBatchMut.isPending}
-            onSubmit={(payloads, { continueEditing }) => {
-              continueRef.current = continueEditing;
-              createBatchMut.mutate(payloads);
-            }}
-          />
+          <>
+            {Boolean(preselectedSurveyId) && !preselectedIsActive && (
+              <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+                The preselected survey is not active and cannot be assigned. Please select from
+                active surveys below.
+              </div>
+            )}
+            <VendorAllocationForm
+              surveys={surveys}
+              vendors={vendors}
+              surveyLocked={preselectedIsActive}
+              initialValues={{ panelSurveyId: preselectedIsActive ? preselectedSurveyId : "" }}
+              isSubmitting={createBatchMut.isPending}
+              onSubmit={(payloads, { continueEditing }) => {
+                continueRef.current = continueEditing;
+                createBatchMut.mutate(payloads);
+              }}
+            />
+          </>
         )}
       </div>
     </div>

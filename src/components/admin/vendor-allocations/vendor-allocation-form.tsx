@@ -179,6 +179,14 @@ export function VendorAllocationForm({
     }
     if (
       values.panelSurveyIds.some(
+        (id) => surveys.find((s) => s.id === id)?.surveyStatus !== "active"
+      )
+    ) {
+      errors.panelSurveyIds =
+        "Only active surveys can be assigned. Remove any inactive survey before continuing";
+    }
+    if (
+      values.panelSurveyIds.some(
         (id) => resolveSurveyFullQuota(surveys.find((s) => s.id === id)) <= 0
       )
     ) {
@@ -234,9 +242,9 @@ export function VendorAllocationForm({
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-primary text-white text-xs font-bold">
             1
           </span>
-          <h2 className="text-base font-bold text-gray-900">Survey & Partner Selection</h2>
+          <h2 className="text-base font-bold text-gray-900">Active Survey & Partner Selection</h2>
           <span className="text-xs text-gray-400 font-normal">
-            ({surveys.length} surveys · {vendors.length} vendors available)
+            ({surveys.length} active surveys · {vendors.length} vendors available)
           </span>
         </div>
 
@@ -249,7 +257,7 @@ export function VendorAllocationForm({
                 Survey Source Filter
               </span>
               <span className="text-[11px] text-slate-500">
-                Apply a provider filter to pick strictly from imported Sherpa or GoWeb studies
+                Only active surveys are shown &amp; assignable · Filter by provider source
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -263,7 +271,7 @@ export function VendorAllocationForm({
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                 )}
               >
-                <span>All Surveys</span>
+                <span>All Active Surveys</span>
                 <span
                   className={cn(
                     "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold",
@@ -354,14 +362,14 @@ export function VendorAllocationForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="block text-sm font-semibold text-gray-800">
-              Panel Surveys <span className="text-rose-500">*</span>
+              Active Panel Surveys <span className="text-rose-500">*</span>
             </label>
             <span className="text-xs text-indigo-600 font-medium">
               {sourceFilter === "sherpa"
-                ? "Showing SurveySherpa surveys only · Multi-selection enabled"
+                ? "Showing active SurveySherpa surveys only · Multi-selection enabled"
                 : sourceFilter === "goweb"
-                  ? "Showing GoWebSurveys surveys only · Multi-selection enabled"
-                  : "Multi-selection enabled (select multiple surveys at once)"}
+                  ? "Showing active GoWebSurveys surveys only · Multi-selection enabled"
+                  : "Active surveys only · Multi-selection enabled (select multiple at once)"}
             </span>
           </div>
           <SurveySearchSelect

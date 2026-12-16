@@ -196,25 +196,43 @@ export const goWebSurveysApi = {
     failed: number;
     errors: string[];
   }> {
-    const res = await apiClient.post<{
-      data: {
-        totalRemote: number;
-        created: number;
-        updated: number;
-        failed: number;
-        errors: string[];
-      };
-    }>(
-      "/gowebsurveys/import-selected",
-      {
-        surveyIds,
-        surveyAudience: "internal",
-        syncQualifications: true,
-        ...options,
-      },
-      { timeout: 300_000 }
-    );
-    return res.data.data;
+    // Chunk into small batches so every HTTP call completes well under Next.js's ~30s proxy timeout.
+    const CHUNK_SIZE = 4;
+    let totalRemote = 0;
+    let created = 0;
+    let updated = 0;
+    let failed = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < surveyIds.length; i += CHUNK_SIZE) {
+      const chunk = surveyIds.slice(i, i + CHUNK_SIZE);
+      const res = await apiClient.post<{
+        data: {
+          totalRemote: number;
+          created: number;
+          updated: number;
+          failed: number;
+          errors: string[];
+        };
+      }>(
+        "/gowebsurveys/import-selected",
+        {
+          surveyIds: chunk,
+          surveyAudience: "internal",
+          syncQualifications: true,
+          ...options,
+        },
+        { timeout: 120_000 }
+      );
+      const d = res.data.data;
+      totalRemote += d?.totalRemote ?? 0;
+      created += d?.created ?? 0;
+      updated += d?.updated ?? 0;
+      failed += d?.failed ?? 0;
+      if (d?.errors?.length) errors.push(...d.errors);
+    }
+
+    return { totalRemote, created, updated, failed, errors };
   },
 
   async removeImportedSurvey(

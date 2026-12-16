@@ -19,6 +19,7 @@ import {
   toggleServiceStatus,
   deleteService,
 } from "@/services/services-cms/services-cms-api";
+import { AdminPagination } from "@/components/crm/admin-table";
 import { queryKeys } from "@/services/queries/queryKeys";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 
@@ -38,13 +39,14 @@ export default function AdminServicesPage() {
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState<"published" | "draft" | "all">("all");
   const [page, setPage] = useState(1);
-  const pageSize = 50;
+  const [pageSize, setPageSize] = useState(50);
 
   const filters = { search, category, status, page, pageSize };
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: queryKeys.servicesCms.adminList(filters),
     queryFn: () => listAdminServices(filters),
+    placeholderData: (prev) => prev,
   });
 
   const toggleStatusMutation = useMutation({
@@ -297,6 +299,19 @@ export default function AdminServicesPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 pb-4">
+          <AdminPagination
+            page={meta.page ?? page}
+            totalPages={meta.totalPages ?? 1}
+            total={meta.total}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+          />
         </div>
       </div>
     </div>

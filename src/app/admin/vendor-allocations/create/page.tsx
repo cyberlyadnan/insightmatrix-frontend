@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,8 +15,8 @@ import {
   createVendorAllocationsBatch,
   type CreateVendorAllocationPayload,
 } from "@/services/vendor-allocation/vendor-allocation-api";
-import { listVendors } from "@/services/vendor/vendor-api";
-import { listPanelSurveys, type PanelSurvey } from "@/services/panel-survey/panel-survey-api";
+import { listAllVendors } from "@/services/vendor/vendor-api";
+import { listAllPanelSurveys } from "@/services/panel-survey/panel-survey-api";
 import { queryKeys } from "@/services/queries";
 
 export default function CreateVendorAllocationPage() {
@@ -25,43 +25,19 @@ export default function CreateVendorAllocationPage() {
   const preselectedSurveyId = searchParams.get("surveyId") ?? "";
   const continueRef = useRef(false);
 
-  // Fetch all surveys without status filtering so admin can select any survey
+  // Fetch ALL survey pages without status filtering so every Global/Sherpa/GoWeb survey is selectable
   const { data: surveysData, isLoading: surveysLoading } = useQuery({
-    queryKey: queryKeys.panelSurveys.list({ pageSize: 1000 }),
-    queryFn: () => listPanelSurveys({ pageSize: 1000 }),
+    queryKey: [...queryKeys.panelSurveys.all, "all-catalog"],
+    queryFn: () => listAllPanelSurveys(),
   });
 
-  // Also fetch SurveySherpa surveys explicitly so Sherpa filter always has the full Sherpa catalog
-  const { data: sherpaSurveysData, isLoading: sherpaLoading } = useQuery({
-    queryKey: queryKeys.panelSurveys.list({ pageSize: 1000, source: "sherpa" }),
-    queryFn: () => listPanelSurveys({ pageSize: 1000, source: "sherpa" }),
-  });
-
-  // Also fetch GoWebSurveys surveys explicitly so GoWeb filter always has the full GoWeb catalog
-  const { data: gowebSurveysData, isLoading: gowebLoading } = useQuery({
-    queryKey: queryKeys.panelSurveys.list({ pageSize: 1000, source: "goweb" }),
-    queryFn: () => listPanelSurveys({ pageSize: 1000, source: "goweb" }),
-  });
-
-  // Fetch all vendors without status filtering so admin can select any vendor
+  // Fetch ALL vendor pages without status filtering so every vendor partner is selectable
   const { data: vendorsData, isLoading: vendorsLoading } = useQuery({
-    queryKey: queryKeys.vendors.list({ pageSize: 500 }),
-    queryFn: () => listVendors({ pageSize: 500 }),
+    queryKey: [...queryKeys.vendors.all, "all-catalog"],
+    queryFn: () => listAllVendors(),
   });
 
-  const surveys = useMemo(() => {
-    const map = new Map<string, PanelSurvey>();
-    for (const s of surveysData?.items ?? []) {
-      map.set(s.id, s);
-    }
-    for (const s of sherpaSurveysData?.items ?? []) {
-      map.set(s.id, s);
-    }
-    for (const s of gowebSurveysData?.items ?? []) {
-      map.set(s.id, s);
-    }
-    return Array.from(map.values());
-  }, [surveysData?.items, sherpaSurveysData?.items, gowebSurveysData?.items]);
+  const surveys = surveysData?.items ?? [];
 
   const createBatchMut = useMutation({
     mutationFn: (payloads: CreateVendorAllocationPayload[]) =>
@@ -97,7 +73,7 @@ export default function CreateVendorAllocationPage() {
   });
 
   const vendors = vendorsData?.items ?? [];
-  const loading = surveysLoading || sherpaLoading || gowebLoading || vendorsLoading;
+  const loading = surveysLoading || vendorsLoading;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 text-gray-900 pb-16">

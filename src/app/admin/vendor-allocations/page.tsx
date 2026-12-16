@@ -39,8 +39,8 @@ import {
   listVendorAllocations,
 } from "@/services/vendor-allocation/vendor-allocation-api";
 import type { VendorSurveyAllocation } from "@/types/vendor-allocation";
-import { listVendors } from "@/services/vendor/vendor-api";
-import { listPanelSurveys } from "@/services/panel-survey";
+import { listAllVendors } from "@/services/vendor/vendor-api";
+import { listAllPanelSurveys } from "@/services/panel-survey";
 import { queryKeys } from "@/services/queries";
 import { downloadCsv } from "@/utils/download-csv";
 import { formatCurrency } from "@/utils/format";
@@ -100,13 +100,13 @@ export default function AdminVendorAllocationsPage() {
   });
 
   const { data: surveysData } = useQuery({
-    queryKey: queryKeys.panelSurveys.list({ pageSize: 100, surveyStatus: "active" }),
-    queryFn: () => listPanelSurveys({ pageSize: 100, surveyStatus: "active" }),
+    queryKey: [...queryKeys.panelSurveys.all, "all-active-filter"],
+    queryFn: () => listAllPanelSurveys({ surveyStatus: "active" }),
   });
 
   const { data: vendorsData } = useQuery({
-    queryKey: queryKeys.vendors.list({ pageSize: 100 }),
-    queryFn: () => listVendors({ pageSize: 100 }),
+    queryKey: [...queryKeys.vendors.all, "all-filter"],
+    queryFn: () => listAllVendors(),
   });
 
   const items = data?.items ?? [];
@@ -449,7 +449,6 @@ export default function AdminVendorAllocationsPage() {
               totalPages={totalPages}
               total={meta?.total}
               pageSize={pageSize}
-              pageSizeOptions={[10, 20, 50, 100, 200, 500]}
               onPageChange={setPage}
               onPageSizeChange={(n) => {
                 setPageSize(n);

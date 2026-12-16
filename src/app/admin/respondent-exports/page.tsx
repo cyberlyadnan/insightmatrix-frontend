@@ -13,9 +13,9 @@ import {
   PanelSurveySearchSelect,
   type PanelSurveyPickerItem,
 } from "@/components/admin/panel-survey-search-select";
-import { listPanelSurveys } from "@/services/panel-survey";
+import { listAllPanelSurveys } from "@/services/panel-survey";
 import { exportSurveyRespondents } from "@/services/survey-respondent-profile/survey-respondent-profile-api";
-import { listVendors } from "@/services/vendor";
+import { listAllVendors } from "@/services/vendor";
 import { queryKeys } from "@/services/queries";
 import { cn } from "@/lib/utils";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
@@ -98,18 +98,16 @@ export default function RespondentExportsPage() {
   }, [surveySearch]);
 
   const { data: surveysData, isLoading: surveysLoading } = useQuery({
-    queryKey: queryKeys.panelSurveys.list({ search: debouncedSurveySearch, pageSize: 100 }),
+    queryKey: [...queryKeys.panelSurveys.all, "exports", debouncedSurveySearch],
     queryFn: () =>
-      listPanelSurveys({
-        page: 1,
-        pageSize: 100,
-        search: debouncedSurveySearch || undefined,
+      listAllPanelSurveys({
+        search: debouncedSurveySearch.trim() || undefined,
       }),
   });
 
   const { data: vendorsData, isLoading: vendorsLoading } = useQuery({
-    queryKey: queryKeys.vendors.list({ page: 1, pageSize: 200, status: "active" }),
-    queryFn: () => listVendors({ page: 1, pageSize: 200, status: "active" }),
+    queryKey: [...queryKeys.vendors.all, "all-active-exports"],
+    queryFn: () => listAllVendors({ status: "active" }),
   });
 
   const surveys = useMemo(() => {

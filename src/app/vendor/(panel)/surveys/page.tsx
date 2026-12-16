@@ -875,7 +875,6 @@ function VendorSurveysContent({ initialCountry }: { initialCountry: string }) {
                 totalPages={totalPages}
                 total={filteredItems.length}
                 pageSize={pageSize}
-                pageSizeOptions={[20, 50, 100, 200, 500]}
                 onPageChange={setPage}
                 onPageSizeChange={(n) => {
                   setPageSize(n);

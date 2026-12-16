@@ -29,8 +29,8 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import {
   AdminPagination,
-  AdminProgressBar,
   AdminTableSkeleton,
+  SURVEY_PAGE_SIZE_OPTIONS,
 } from "@/components/crm/admin-table";
 import { PageHeader } from "@/components/crm/page-help";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -53,7 +53,7 @@ import {
   patchPanelSurveyStatus,
   type PanelSurvey,
 } from "@/services/panel-survey";
-import { listSurveyCompanies } from "@/services/survey-company";
+import { listAllSurveyCompanies } from "@/services/survey-company";
 import { queryKeys } from "@/services/queries";
 import { downloadCsv } from "@/utils/download-csv";
 import { formatNumber, formatPercent } from "@/utils/format";
@@ -151,7 +151,7 @@ export default function AdminPanelSurveysPage() {
   const [statusFilter, setStatusFilter] = useState<"" | PanelSurveyStatus>("");
   const [audienceFilter, setAudienceFilter] = useState<"" | PanelSurveyAudience>("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(250);
   const [sortBy, setSortBy] = useState<SortField>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [deleteTarget, setDeleteTarget] = useState<PanelSurvey | null>(null);
@@ -174,8 +174,8 @@ export default function AdminPanelSurveysPage() {
   };
 
   const { data: providersData } = useQuery({
-    queryKey: queryKeys.surveyCompanies.list({ page: 1, pageSize: 500 }),
-    queryFn: () => listSurveyCompanies({ page: 1, pageSize: 500 }),
+    queryKey: [...queryKeys.surveyCompanies.all, "all-filter"],
+    queryFn: () => listAllSurveyCompanies(),
   });
   const providers = providersData?.items ?? [];
 
@@ -238,8 +238,9 @@ export default function AdminPanelSurveysPage() {
     ]);
   };
 
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const pageIds = items.map((row) => row.id);
-  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIdSet.has(id));
 
   const toggleSelectRow = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -652,7 +653,7 @@ export default function AdminPanelSurveysPage() {
                         <input
                           type="checkbox"
                           aria-label={`Select survey ${row.surveyName}`}
-                          checked={selectedIds.includes(row.id)}
+                          checked={selectedIdSet.has(row.id)}
                           onChange={() => toggleSelectRow(row.id)}
                           className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
                         />
@@ -797,113 +798,12 @@ export default function AdminPanelSurveysPage() {
               </table>
             </div>
 
-            <div className="xl:hidden space-y-4">
-              {items.map((row) => (
-                <div
-                  key={row.id}
-                  className="rounded-2xl border border-gray-200 bg-gray-50/80 p-4 space-y-3 text-gray-900"
-                >
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="flex items-start gap-2 min-w-0">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select survey ${row.surveyName}`}
-                        checked={selectedIds.includes(row.id)}
-                        onChange={() => toggleSelectRow(row.id)}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600 cursor-pointer shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="font-black text-gray-900 truncate">{row.surveyName}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <AudienceBadge audience={row.surveyAudience} />
-                      <StatusBadge status={row.surveyStatus} />
-                    </div>
-                  </div>
-                  <p className="text-xs text-gray-600 truncate">
-                    <span className="font-black text-gray-400 uppercase mr-2">Country</span>
-                    {(row.targetCountries ?? []).join(", ") || "—"}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
-                    <p>
-                      <span className="font-black text-gray-400 uppercase mr-1">Vendors</span>
-                      {formatNumber(row.vendorCount ?? 0)}
-                    </p>
-                    <p>
-                      <span className="font-black text-gray-400 uppercase mr-1">Completes</span>
-                      {formatNumber(row.liveCompletes ?? 0)}
-                    </p>
-                  </div>
-                  <AdminProgressBar percent={surveyProgressPercent(row)} />
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Link
-                      href={ROUTES.admin.survey(row.id)}
-                      className="flex-1 min-w-[90px] h-10 rounded-xl border border-gray-200 bg-white text-gray-900 text-center text-xs font-black uppercase tracking-widest leading-10"
-                    >
-                      View
-                    </Link>
-                    <Link
-                      href={ROUTES.admin.surveyAnalytics(row.id)}
-                      className="flex-1 min-w-[90px] h-10 rounded-xl border border-gray-200 bg-white text-gray-900 text-center text-xs font-black uppercase tracking-widest leading-10"
-                    >
-                      Analytics
-                    </Link>
-                    <Link
-                      href={ROUTES.admin.surveyEdit(row.id)}
-                      className="flex-1 min-w-[90px] h-10 rounded-xl border border-gray-200 bg-white text-gray-900 text-center text-xs font-black uppercase tracking-widest leading-10"
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      className="flex-1 min-w-[90px] h-10 rounded-xl border border-gray-200 bg-white text-gray-900 text-xs font-black uppercase tracking-widest inline-flex items-center justify-center gap-1.5"
-                      onClick={() => copySurveyLink(row)}
-                    >
-                      {copiedSurveyId === row.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden />
-                      )}
-                      {copiedSurveyId === row.id ? "Copied" : "Copy link"}
-                    </button>
-                    {row.surveyStatus === "active" ? (
-                      <button
-                        type="button"
-                        className="flex-1 min-w-[90px] h-10 rounded-xl border border-amber-200 text-amber-800 text-xs font-black uppercase"
-                        onClick={() => pauseResumeMutation.mutate({ id: row.id, next: "paused" })}
-                        disabled={pauseResumeMutation.isPending}
-                      >
-                        Pause
-                      </button>
-                    ) : row.surveyStatus === "paused" ? (
-                      <button
-                        type="button"
-                        className="flex-1 min-w-[90px] h-10 rounded-xl border border-emerald-200 text-emerald-800 text-xs font-black uppercase"
-                        onClick={() => pauseResumeMutation.mutate({ id: row.id, next: "active" })}
-                        disabled={pauseResumeMutation.isPending}
-                      >
-                        Resume
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="flex-1 min-w-[90px] h-10 rounded-xl border border-rose-200 text-rose-600 text-xs font-black uppercase"
-                      onClick={() => setDeleteTarget(row)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
             <AdminPagination
               page={page}
               totalPages={totalPages}
               total={meta?.total}
               pageSize={pageSize}
-              pageSizeOptions={[10, 20, 50, 100, 200, 500]}
+              pageSizeOptions={SURVEY_PAGE_SIZE_OPTIONS}
               onPageChange={setPage}
               onPageSizeChange={(n) => {
                 setPageSize(n);

@@ -824,8 +824,8 @@ export default function GoWebSurveysAdminPage() {
           </div>
         </div>
 
-        {/* Desktop Data Table */}
-        <div className="hidden lg:block overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/90 bg-white shadow-sm">
+        {/* Data Table */}
+        <div className="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[960px] text-left text-xs text-slate-800">
             <thead className="bg-[#091428] text-white">
               <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
@@ -1087,126 +1087,6 @@ export default function GoWebSurveysAdminPage() {
               )}
             </tbody>
           </table>
-        </div>
-
-        {/* Mobile Card View */}
-        <div className="lg:hidden space-y-3">
-          {isSurveysLoading ? (
-            <div className="py-8 text-center text-gray-500">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-600 mb-2" />
-              <p className="text-xs">Loading surveys…</p>
-            </div>
-          ) : isSurveysError ? (
-            <div className="py-8 text-center text-rose-600 text-xs font-semibold">
-              {getErrorMessage(surveysError, "Failed to reach GoWebSurveys inventory.")}
-            </div>
-          ) : filteredSurveys.length === 0 ? (
-            <div className="py-8 text-center text-gray-500 text-xs">
-              {totalRemote === 0
-                ? "Connected — 0 active surveys currently available on GoWebSurveys."
-                : "No surveys found"}
-            </div>
-          ) : (
-            paginatedSurveys.map((survey) => (
-              <div
-                key={survey.surveyID}
-                className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select GoWebSurveys #${survey.surveyID}`}
-                      disabled={Boolean(survey.isImported)}
-                      checked={selectedSurveyIds.includes(String(survey.surveyID))}
-                      onChange={() => toggleSelectSurvey(String(survey.surveyID))}
-                      className="mt-1 h-4 w-4 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-30 shrink-0"
-                    />
-                    <div>
-                      <span className="font-mono text-[10px] font-bold text-gray-500">
-                        #{survey.surveyID} · {formatCountryName(survey.countrieISOcode)}
-                      </span>
-                      <h4 className="font-bold text-gray-900 text-sm mt-0.5">
-                        {survey.surveyName}
-                      </h4>
-                    </div>
-                  </div>
-                  {survey.isImported ? (
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">
-                      Imported
-                    </span>
-                  ) : (
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-gray-200 text-gray-700">
-                      Unmapped
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center text-xs py-2 bg-white rounded-xl border border-gray-100">
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">CPI</span>
-                    <span className="font-extrabold text-emerald-600">
-                      ${formatCpi(survey.cpiNum)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">LOI</span>
-                    <span className="font-bold text-gray-700">{survey.loiNum}m</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">
-                      Quota
-                    </span>
-                    <span className="font-bold text-gray-700">
-                      {survey.liveRemainingQuota ?? survey.targetCountNum}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDetailsModal(survey, "qualifications")}
-                    className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Inspect</span>
-                  </button>
-
-                  {survey.isImported ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => removeMutation.mutate(survey.surveyID)}
-                        disabled={removeMutation.isPending}
-                        className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 inline-flex items-center gap-1 disabled:opacity-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                      <Link
-                        href={`/admin/surveys/${survey.localSurveyId}`}
-                        className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
-                      >
-                        <span>Manage</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => importMutation.mutate(survey.surveyID)}
-                      disabled={importMutation.isPending}
-                      className="h-8 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 inline-flex items-center gap-1"
-                    >
-                      <span>Import Survey</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
         </div>
 
         {/* Pagination Controls */}

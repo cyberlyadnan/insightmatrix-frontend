@@ -13,7 +13,7 @@ import { crmToast } from "@/lib/crm-toast";
 import { panelSurveyConflictToastMessage } from "@/lib/panel-survey-conflict-errors";
 import { parseApiError } from "@/services/api/errors";
 import { createPanelSurvey } from "@/services/panel-survey";
-import { listSurveyCompanies } from "@/services/survey-company";
+import { listAllSurveyCompanies } from "@/services/survey-company";
 import { queryKeys } from "@/services/queries";
 import {
   emptyPanelSurveyFormValues,
@@ -28,8 +28,8 @@ export default function CreatePanelSurveyPage() {
   const continueRef = useRef(false);
 
   const { data: companiesData, isLoading: providersLoading } = useQuery({
-    queryKey: queryKeys.surveyCompanies.list({ page: 1, pageSize: 500 }),
-    queryFn: () => listSurveyCompanies({ page: 1, pageSize: 500 }),
+    queryKey: [...queryKeys.surveyCompanies.all, "all-filter"],
+    queryFn: () => listAllSurveyCompanies(),
   });
   const providers =
     companiesData?.items.map((c) => ({

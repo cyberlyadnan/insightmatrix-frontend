@@ -186,19 +186,23 @@ export async function seedDemoPanelSurveys(): Promise<PanelSurveySeedResult> {
   return data.data;
 }
 
-export async function listPanelSurveys(params?: {
-  page?: number;
-  pageSize?: number;
-  search?: string;
-  providerId?: string;
-  source?: "all" | "sherpa" | "goweb" | "other";
-  country?: string;
-  surveyStatus?: PanelSurveyStatus | "";
-  surveyAudience?: PanelSurveyAudience | "";
-  sortBy?: string;
-  sortOrder?: "asc" | "desc";
-}) {
+export async function listPanelSurveys(
+  params?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    providerId?: string;
+    source?: "all" | "sherpa" | "goweb" | "other";
+    country?: string;
+    surveyStatus?: PanelSurveyStatus | "";
+    surveyAudience?: PanelSurveyAudience | "";
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
+  },
+  signal?: AbortSignal
+) {
   const { data } = await apiClient.get<ApiEnvelope<PanelSurvey[]>>("/panel-surveys", {
+    signal,
     params: {
       ...params,
       surveyStatus: params?.surveyStatus === "" ? undefined : params?.surveyStatus,
@@ -216,6 +220,14 @@ export async function listPanelSurveys(params?: {
       totalPages: 1,
     },
   };
+}
+
+/** Loads every page of panel surveys in parallel so callers never hit a 1000-row cap. */
+export async function listAllPanelSurveys(
+  params?: Omit<Parameters<typeof listPanelSurveys>[0], "page" | "pageSize">
+) {
+  const { fetchAllPages } = await import("@/lib/fetch-all-pages");
+  return fetchAllPages((page, pageSize) => listPanelSurveys({ ...params, page, pageSize }), 2000);
 }
 
 export async function getPanelSurveyAnalytics(id: string): Promise<PanelSurveyAnalytics> {

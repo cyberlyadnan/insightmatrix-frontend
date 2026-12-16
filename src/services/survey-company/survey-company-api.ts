@@ -69,6 +69,17 @@ export async function listSurveyCompanies(params?: {
   };
 }
 
+/** Loads every page of survey companies in parallel. */
+export async function listAllSurveyCompanies(
+  params?: Omit<Parameters<typeof listSurveyCompanies>[0], "page" | "pageSize">
+) {
+  const { fetchAllPages } = await import("@/lib/fetch-all-pages");
+  return fetchAllPages(
+    (page, pageSize) => listSurveyCompanies({ ...params, page, pageSize }),
+    2000
+  );
+}
+
 export async function getSurveyCompany(id: string): Promise<SurveyCompany> {
   const { data } = await apiClient.get<ApiEnvelope<SurveyCompany>>(`/survey-companies/${id}`);
   return data.data;

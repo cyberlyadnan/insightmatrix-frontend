@@ -19,7 +19,11 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { AdminTableSkeleton, adminTableContainerClass } from "@/components/crm/admin-table";
+import {
+  AdminPagination,
+  AdminTableSkeleton,
+  adminTableContainerClass,
+} from "@/components/crm/admin-table";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 import { COUNTRY_SELECT_OPTIONS, formatCountryName } from "@/constants/country-iso-codes";
 import { ROUTES } from "@/constants/routes";
@@ -31,6 +35,8 @@ import { formatNumber } from "@/utils/format";
 
 export default function VendorLiveInventoryPage() {
   const [country, setCountry] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
 
   const { data, error, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: queryKeys.vendorPortalReports.liveInventory({ country: country || undefined }),
@@ -46,6 +52,13 @@ export default function VendorLiveInventoryPage() {
       return aName.localeCompare(bName);
     });
   }, [data?.items]);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(
+    () => items.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [items, safePage, pageSize]
+  );
 
   const summary = data?.summary;
 
@@ -253,98 +266,114 @@ export default function VendorLiveInventoryPage() {
               )}
             </div>
           ) : (
-            <div className={adminTableContainerClass}>
-              <table className="w-full min-w-[720px] text-left text-xs text-slate-800">
-                <thead className="bg-[#091428] text-white">
-                  <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
-                    <th className="px-4 py-3 whitespace-nowrap w-20">S.R.</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Country Name</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Live Inventories</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Live Surveys</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Avg CPI</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Avg LOI / IR</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {items.map((row, idx) => {
-                    const countryName =
-                      row.countryCode === "GLOBAL"
-                        ? "Global / Multi-Country"
-                        : formatCountryName(row.countryCode);
-                    const surveysHref =
-                      row.countryCode === "GLOBAL"
-                        ? ROUTES.vendor.surveys
-                        : `${ROUTES.vendor.surveys}?country=${encodeURIComponent(row.countryCode)}`;
+            <div className="space-y-2">
+              <div className={adminTableContainerClass}>
+                <table className="w-full min-w-[720px] text-left text-xs text-slate-800">
+                  <thead className="bg-[#091428] text-white">
+                    <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
+                      <th className="px-4 py-3 whitespace-nowrap w-20">S.R.</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Country Name</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Live Inventories</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Live Surveys</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Avg CPI</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Avg LOI / IR</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {paginatedItems.map((row, idx) => {
+                      const rowIndex = (safePage - 1) * pageSize + idx + 1;
+                      const countryName =
+                        row.countryCode === "GLOBAL"
+                          ? "Global / Multi-Country"
+                          : formatCountryName(row.countryCode);
+                      const surveysHref =
+                        row.countryCode === "GLOBAL"
+                          ? ROUTES.vendor.surveys
+                          : `${ROUTES.vendor.surveys}?country=${encodeURIComponent(row.countryCode)}`;
 
-                    return (
-                      <tr key={row.countryCode} className="hover:bg-blue-50/40 transition-colors">
-                        <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-500">
-                          {idx + 1}
-                        </td>
+                      return (
+                        <tr key={row.countryCode} className="hover:bg-blue-50/40 transition-colors">
+                          <td className="px-4 py-3.5 font-mono text-xs font-bold text-slate-500">
+                            {rowIndex}
+                          </td>
 
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 border border-blue-200 text-blue-600">
-                              <Globe className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="text-sm font-bold text-slate-900">{countryName}</span>
-                            {row.countryCode !== "GLOBAL" && (
-                              <span className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
-                                {row.countryCode}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 border border-blue-200 text-blue-600">
+                                <Globe className="h-3.5 w-3.5" />
                               </span>
-                            )}
-                          </div>
-                        </td>
+                              <span className="text-sm font-bold text-slate-900">
+                                {countryName}
+                              </span>
+                              {row.countryCode !== "GLOBAL" && (
+                                <span className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+                                  {row.countryCode}
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span className="text-sm font-black text-slate-900 tabular-nums">
-                            {formatNumber(row.liveInventories)}
-                          </span>
-                          <span className="ml-1.5 text-[11px] text-slate-400 font-medium">
-                            available
-                          </span>
-                        </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span className="text-sm font-black text-slate-900 tabular-nums">
+                              {formatNumber(row.liveInventories)}
+                            </span>
+                            <span className="ml-1.5 text-[11px] text-slate-400 font-medium">
+                              available
+                            </span>
+                          </td>
 
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700 tabular-nums">
-                            {formatNumber(row.liveSurveys)}{" "}
-                            {row.liveSurveys === 1 ? "survey" : "surveys"}
-                          </span>
-                        </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700 tabular-nums">
+                              {formatNumber(row.liveSurveys)}{" "}
+                              {row.liveSurveys === 1 ? "survey" : "surveys"}
+                            </span>
+                          </td>
 
-                        <td className="px-4 py-3.5 whitespace-nowrap font-bold text-emerald-700 tabular-nums">
-                          <span className="inline-flex items-center gap-0.5">
-                            <DollarSign className="h-3 w-3" />
-                            {row.avgCpi.toFixed(2)}
-                          </span>
-                        </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap font-bold text-emerald-700 tabular-nums">
+                            <span className="inline-flex items-center gap-0.5">
+                              <DollarSign className="h-3 w-3" />
+                              {row.avgCpi.toFixed(2)}
+                            </span>
+                          </td>
 
-                        <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 font-medium tabular-nums">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-slate-400" />
-                            {row.avgLoi != null ? `${row.avgLoi} min` : "—"}
-                          </span>
-                          <span className="mx-1.5 text-slate-300">·</span>
-                          <span className="text-indigo-700 font-semibold">
-                            {row.avgIr != null ? `${row.avgIr}% IR` : "—"}
-                          </span>
-                        </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 font-medium tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="h-3 w-3 text-slate-400" />
+                              {row.avgLoi != null ? `${row.avgLoi} min` : "—"}
+                            </span>
+                            <span className="mx-1.5 text-slate-300">·</span>
+                            <span className="text-indigo-700 font-semibold">
+                              {row.avgIr != null ? `${row.avgIr}% IR` : "—"}
+                            </span>
+                          </td>
 
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <Link
-                            href={surveysHref}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-600 hover:text-white transition-colors"
-                          >
-                            <span>View Surveys</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <Link
+                              href={surveysHref}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-600 hover:text-white transition-colors"
+                            >
+                              <span>View Surveys</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <AdminPagination
+                page={safePage}
+                totalPages={totalPages}
+                total={items.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={(n) => {
+                  setPageSize(n);
+                  setPage(1);
+                }}
+              />
             </div>
           )}
         </div>

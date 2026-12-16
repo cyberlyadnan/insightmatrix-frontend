@@ -6,6 +6,7 @@ import { BookOpen, Loader2, Search, Upload } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
+import { AdminPagination } from "@/components/crm/admin-table";
 import { PageHelp } from "@/components/crm/page-help";
 import { ADMIN_PAGE_HELP } from "@/constants/admin-page-help";
 import { Button } from "@/components/ui/button";
@@ -29,10 +30,11 @@ function formatBytes(n: number) {
 export default function AdminPanelBookPage() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
 
-  const listFilters = useMemo(() => ({ page, pageSize: 20, search }), [page, search]);
+  const listFilters = useMemo(() => ({ page, pageSize, search }), [page, pageSize, search]);
 
   const { data: asset, isLoading: assetLoading } = useQuery({
     queryKey: queryKeys.panelBook.asset,
@@ -212,33 +214,17 @@ export default function AdminPanelBookPage() {
                 </tbody>
               </table>
             </div>
-            {meta && meta.totalPages > 1 ? (
-              <div className="mt-8 flex justify-between border-t border-gray-100 pt-6 text-sm">
-                <span className="text-gray-600">
-                  Page {meta.page} of {meta.totalPages}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= meta.totalPages}
-                    onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+            <AdminPagination
+              page={meta?.page ?? page}
+              totalPages={meta?.totalPages ?? 1}
+              total={meta?.total}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+            />
           </>
         )}
       </div>

@@ -61,6 +61,14 @@ export async function listVendors(params?: {
   };
 }
 
+/** Loads every page of vendors in parallel for complete dropdowns and selectors. */
+export async function listAllVendors(
+  params?: Omit<Parameters<typeof listVendors>[0], "page" | "pageSize">
+) {
+  const { fetchAllPages } = await import("@/lib/fetch-all-pages");
+  return fetchAllPages((page, pageSize) => listVendors({ ...params, page, pageSize }), 2000);
+}
+
 export async function getVendor(id: string): Promise<Vendor> {
   const { data } = await apiClient.get<ApiEnvelope<Vendor>>(`/vendors/${id}`);
   return data.data;

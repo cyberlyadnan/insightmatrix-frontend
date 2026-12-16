@@ -32,20 +32,16 @@ export async function getVendorPortalSurvey(allocationId: string) {
   return data.data;
 }
 
-/** The catalog filters and paginates locally, so load every API page. */
+/** The catalog filters and paginates locally, so load every API page in parallel. */
 export async function listAllVendorPortalSurveys(signal?: AbortSignal) {
-  const items: VendorPortalAllocation[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
+  const { fetchAllPages } = await import("@/lib/fetch-all-pages");
+  const { items } = await fetchAllPages(async (page, pageSize) => {
     const { data } = await vendorApiClient.get<ApiEnvelope<VendorPortalAllocation[]>>(
       "/vendor-portal/surveys",
-      { params: { page, pageSize: 100 }, signal }
+      { params: { page, pageSize }, signal }
     );
-    items.push(...data.data);
-    totalPages = data.meta?.totalPages ?? page;
-    page += 1;
-  } while (page <= totalPages);
+    return { items: data.data, meta: data.meta };
+  }, 2000);
   return { items };
 }
 

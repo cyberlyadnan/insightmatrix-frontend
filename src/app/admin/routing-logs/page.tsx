@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Activity, Loader2, Webhook } from "lucide-react";
 
+import { AdminPagination } from "@/components/crm/admin-table";
 import {
   listGatewayRoutingLogs,
   listWebhookDeliveryLogs,
@@ -30,21 +31,31 @@ function StatusPill({ ok }: { ok: boolean }) {
 export default function AdminRoutingLogsPage() {
   const [tab, setTab] = useState<TabId>("webhooks");
   const [deliveryFilter, setDeliveryFilter] = useState<"" | "success" | "failed">("");
+  const [webhookPage, setWebhookPage] = useState(1);
+  const [gatewayPage, setGatewayPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
 
   const webhookQuery = useQuery({
-    queryKey: queryKeys.routingLogs.webhooks({ status: deliveryFilter }),
+    queryKey: queryKeys.routingLogs.webhooks({
+      page: webhookPage,
+      pageSize,
+      status: deliveryFilter,
+    }),
     queryFn: () =>
       listWebhookDeliveryLogs({
-        pageSize: 50,
+        page: webhookPage,
+        pageSize,
         deliveryStatus: deliveryFilter || undefined,
       }),
     enabled: tab === "webhooks",
+    placeholderData: (prev) => prev,
   });
 
   const gatewayQuery = useQuery({
-    queryKey: queryKeys.routingLogs.gateway({}),
-    queryFn: () => listGatewayRoutingLogs({ pageSize: 50 }),
+    queryKey: queryKeys.routingLogs.gateway({ page: gatewayPage, pageSize }),
+    queryFn: () => listGatewayRoutingLogs({ page: gatewayPage, pageSize }),
     enabled: tab === "gateway",
+    placeholderData: (prev) => prev,
   });
 
   const tabs: { id: TabId; label: string; icon: typeof Webhook }[] = [
@@ -168,6 +179,20 @@ export default function AdminRoutingLogsPage() {
               {(webhookQuery.data?.items?.length ?? 0) === 0 && (
                 <p className="text-center text-xs text-gray-500 py-8">No webhook deliveries yet.</p>
               )}
+              <div className="px-4 pb-4">
+                <AdminPagination
+                  page={webhookQuery.data?.meta?.page ?? webhookPage}
+                  totalPages={webhookQuery.data?.meta?.totalPages ?? 1}
+                  total={webhookQuery.data?.meta?.total}
+                  pageSize={pageSize}
+                  onPageChange={setWebhookPage}
+                  onPageSizeChange={(n) => {
+                    setPageSize(n);
+                    setWebhookPage(1);
+                    setGatewayPage(1);
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -226,6 +251,20 @@ export default function AdminRoutingLogsPage() {
               {(gatewayQuery.data?.items?.length ?? 0) === 0 && (
                 <p className="text-center text-xs text-gray-500 py-8">No gateway events yet.</p>
               )}
+              <div className="px-4 pb-4">
+                <AdminPagination
+                  page={gatewayQuery.data?.meta?.page ?? gatewayPage}
+                  totalPages={gatewayQuery.data?.meta?.totalPages ?? 1}
+                  total={gatewayQuery.data?.meta?.total}
+                  pageSize={pageSize}
+                  onPageChange={setGatewayPage}
+                  onPageSizeChange={(n) => {
+                    setPageSize(n);
+                    setWebhookPage(1);
+                    setGatewayPage(1);
+                  }}
+                />
+              </div>
             </div>
           )}
         </>

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import {
+  AdminPagination,
   AdminTableSkeleton,
   AdminTableToolbar,
   adminFilterSelectClass,
@@ -36,19 +37,23 @@ export default function AdminPrescreenListPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [deleteTarget, setDeleteTarget] = useState<PrescreenForm | null>(null);
 
   const filters = useMemo(
-    () => ({ search, status: status || undefined, page: 1, pageSize: 20 }),
-    [search, status]
+    () => ({ search, status: status || undefined, page, pageSize }),
+    [search, status, page, pageSize]
   );
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.prescreens.list(filters),
     queryFn: () => listPrescreens(filters),
+    placeholderData: (prev) => prev,
   });
 
   const items = data?.items ?? [];
+  const meta = data?.meta;
 
   const handleExport = () => {
     downloadCsv(
@@ -272,6 +277,17 @@ export default function AdminPrescreenListPage() {
                 ))}
               </tbody>
             </table>
+            <AdminPagination
+              page={meta?.page ?? page}
+              totalPages={meta?.totalPages ?? 1}
+              total={meta?.total}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+            />
           </div>
         )}
       </div>

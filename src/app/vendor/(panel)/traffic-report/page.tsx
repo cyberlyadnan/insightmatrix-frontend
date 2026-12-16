@@ -574,7 +574,6 @@ export default function VendorApiTrafficReportPage() {
                 totalPages={meta?.totalPages ?? 1}
                 total={meta?.total ?? items.length}
                 pageSize={pageSize}
-                pageSizeOptions={[20, 50, 100, 200]}
                 onPageChange={setPage}
                 onPageSizeChange={(n) => {
                   setPageSize(n);

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Loader2, Plus, Receipt, Download } from "lucide-react";
 import { toast } from "sonner";
 
+import { AdminPagination } from "@/components/crm/admin-table";
 import { PageHelp } from "@/components/crm/page-help";
 import { ADMIN_PAGE_HELP } from "@/constants/admin-page-help";
 import { Modal } from "@/components/shared/Modal";
@@ -22,8 +23,8 @@ import {
   type CompanyPaymentStatus,
   type CompanySurveyPaymentRow,
 } from "@/services/company-survey-payment-api";
-import { listPanelSurveys, type PanelSurvey } from "@/services/panel-survey";
-import { listSurveyCompanies, type SurveyCompany } from "@/services/survey-company";
+import { listAllPanelSurveys, type PanelSurvey } from "@/services/panel-survey";
+import { listAllSurveyCompanies, type SurveyCompany } from "@/services/survey-company";
 import { queryKeys } from "@/services/queries";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatPercent } from "@/utils/format";
@@ -254,6 +255,7 @@ function SurveySearchPicker({
 export default function AdminCompanyPaymentsPage() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [statusFilter, setStatusFilter] = useState<"" | CompanyPaymentStatus>("");
   const [createOpen, setCreateOpen] = useState(false);
   const [formCompanyId, setFormCompanyId] = useState("");
@@ -268,27 +270,26 @@ export default function AdminCompanyPaymentsPage() {
   const filters = useMemo(
     () => ({
       page,
-      pageSize: 20,
+      pageSize,
       status: statusFilter || undefined,
     }),
-    [page, statusFilter]
+    [page, pageSize, statusFilter]
   );
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.companyPayments.list(filters),
     queryFn: () => listCompanySurveyPayments(filters),
+    placeholderData: (prev) => prev,
   });
 
   const { data: companiesData } = useQuery({
-    queryKey: queryKeys.surveyCompanies.list({ page: 1, pageSize: 500 }),
-    queryFn: () => listSurveyCompanies({ page: 1, pageSize: 500 }),
+    queryKey: [...queryKeys.surveyCompanies.all, "all-filter"],
+    queryFn: () => listAllSurveyCompanies(),
     enabled: createOpen,
   });
 
   const surveyListParams = useMemo(
     () => ({
-      page: 1,
-      pageSize: 100,
       search: deferredSurveySearch.trim() || undefined,
       providerId: formCompanyId || undefined,
     }),
@@ -300,8 +301,8 @@ export default function AdminCompanyPaymentsPage() {
     isLoading: surveysModalLoading,
     isError: surveysModalError,
   } = useQuery({
-    queryKey: queryKeys.panelSurveys.list(surveyListParams),
-    queryFn: () => listPanelSurveys(surveyListParams),
+    queryKey: [...queryKeys.panelSurveys.all, "all-modal", surveyListParams],
+    queryFn: () => listAllPanelSurveys(surveyListParams),
     enabled: createOpen,
   });
 
@@ -533,80 +534,17 @@ export default function AdminCompanyPaymentsPage() {
               </table>
             </div>
 
-            <div className="xl:hidden space-y-4">
-              {items.map((row) => (
-                <div
-                  key={paymentId(row)}
-                  className="rounded-2xl border border-gray-200 bg-gray-50/80 p-4 space-y-2 text-gray-900"
-                >
-                  <div className="flex justify-between gap-2 items-center">
-                    <span className="font-mono text-xs font-bold">{row.invoiceNumber}</span>
-                    <CustomDropdown
-                      value={row.status}
-                      disabled={statusMutation.isPending}
-                      onChange={(e) =>
-                        statusMutation.mutate({
-                          id: paymentId(row),
-                          status: e.target.value as CompanyPaymentStatus,
-                        })
-                      }
-                      className="h-9 rounded-lg border border-gray-200 px-2 text-xs font-bold bg-white max-w-[140px]"
-                    >
-                      {STATUS_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </CustomDropdown>
-                  </div>
-                  <p className="text-sm font-bold">{companyLabel(row.surveyCompanyId)}</p>
-                  <p className="text-xs text-gray-600 truncate">{surveyLabel(row.panelSurveyId)}</p>
-                  <p className="text-sm font-black">
-                    {formatCurrency(row.totalAmount, row.currency || "INR")}{" "}
-                    <span className="text-gray-500 font-bold text-xs">(incl. tax)</span>
-                  </p>
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      type="button"
-                      disabled={downloadingId === paymentId(row)}
-                      onClick={() => onDownloadInvoice(row)}
-                      className="flex-1 h-10 rounded-xl border border-gray-200 bg-white text-xs font-black uppercase inline-flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                      {downloadingId === paymentId(row) ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : null}
-                      Download PDF
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {meta && meta.totalPages > 1 ? (
-              <div className="flex justify-between items-center mt-8 pt-6 border-t border-gray-100">
-                <p className="text-sm text-gray-600">
-                  Page {meta.page} of {meta.totalPages}
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-10 px-4 rounded-xl border border-gray-200 bg-white text-sm font-bold disabled:opacity-40"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= meta.totalPages}
-                    onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
-                    className="h-10 px-4 rounded-xl border border-gray-200 bg-white text-sm font-bold disabled:opacity-40"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            <AdminPagination
+              page={meta?.page ?? page}
+              totalPages={meta?.totalPages ?? 1}
+              total={meta?.total}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => {
+                setPageSize(n);
+                setPage(1);
+              }}
+            />
           </>
         )}
       </div>

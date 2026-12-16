@@ -37,7 +37,11 @@ import {
   type SurveySherpaSurveyDetails,
 } from "@/services/surveysherpa/surveysherpa-api";
 import { PageHeader } from "@/components/crm/page-help";
-import { adminFilterSelectClass } from "@/components/crm/admin-table";
+import {
+  AdminPagination,
+  adminFilterSelectClass,
+  SURVEY_PAGE_SIZE_OPTIONS,
+} from "@/components/crm/admin-table";
 import { downloadCsv } from "@/utils/download-csv";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";
 
@@ -104,6 +108,8 @@ export default function SurveySherpaAdminPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("all");
   const [importFilter, setImportFilter] = useState<"all" | "imported" | "not_imported">("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(250);
   const [showConfig, setShowConfig] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [accessKeyInput, setAccessKeyInput] = useState("");
@@ -273,6 +279,13 @@ export default function SurveySherpaAdminPage() {
       return matchesSearch && matchesLang && matchesImport;
     });
   }, [remoteData?.surveys, searchTerm, selectedLanguage, importFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSurveys.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedSurveys = useMemo(
+    () => filteredSurveys.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredSurveys, safePage, pageSize]
+  );
 
   const totalRemote = remoteData?.surveys?.length || 0;
   const totalImported = remoteData?.surveys?.filter((s) => Boolean(s?.isImported)).length || 0;
@@ -658,8 +671,8 @@ export default function SurveySherpaAdminPage() {
           </div>
         </div>
 
-        {/* 5. Desktop Data Table */}
-        <div className="hidden lg:block overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/90 bg-white shadow-sm">
+        {/* 5. Data Table */}
+        <div className="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/90 bg-white shadow-sm">
           <table className="w-full min-w-[840px] text-left text-xs text-slate-800">
             <thead className="bg-[#091428] text-white">
               <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
@@ -712,7 +725,7 @@ export default function SurveySherpaAdminPage() {
                   </td>
                 </tr>
               ) : (
-                filteredSurveys.map((survey) => (
+                paginatedSurveys.map((survey) => (
                   <tr key={survey.survey_id} className="hover:bg-slate-50/80 transition-colors">
                     {/* Survey ID */}
                     <td className="py-2.5 px-3 font-mono text-xs font-bold text-slate-800 whitespace-nowrap align-middle">
@@ -840,107 +853,20 @@ export default function SurveySherpaAdminPage() {
           </table>
         </div>
 
-        {/* 6. Mobile Card View */}
-        <div className="lg:hidden space-y-3">
-          {isSurveysLoading ? (
-            <div className="py-8 text-center text-gray-500">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-emerald-600 mb-2" />
-              <p className="text-xs">Loading surveys…</p>
-            </div>
-          ) : filteredSurveys.length === 0 ? (
-            <div className="py-8 text-center text-gray-400 text-xs">No surveys found</div>
-          ) : (
-            filteredSurveys.map((survey) => (
-              <div
-                key={survey.survey_id}
-                className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-[10px] font-bold text-gray-500">
-                      #{survey.survey_id}
-                    </span>
-                    <h4 className="font-bold text-gray-900 text-sm mt-0.5">
-                      {survey.survey_name || `Survey #${survey.survey_id}`}
-                    </h4>
-                  </div>
-                  {survey.isImported ? (
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">
-                      Imported
-                    </span>
-                  ) : (
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-gray-200 text-gray-700">
-                      Unmapped
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center text-xs py-2 bg-white rounded-xl border border-gray-100">
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">CPI</span>
-                    <span className="font-extrabold text-emerald-600">
-                      ${formatCpi(survey.cpi)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">LOI</span>
-                    <span className="font-bold text-gray-700">{Number(survey.loi) || 0}m</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-gray-400 uppercase font-bold block">
-                      Quota
-                    </span>
-                    <span className="font-bold text-gray-700">
-                      {Number(survey.complete_required) || 0}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleViewQualifications(survey)}
-                    className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 inline-flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Criteria</span>
-                  </button>
-
-                  {survey.isImported ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => removeMutation.mutate(survey.survey_id)}
-                        disabled={removeMutation.isPending}
-                        className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100 inline-flex items-center gap-1 disabled:opacity-50"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                      <Link
-                        href={`/admin/surveys/${survey.localSurveyId}`}
-                        className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 inline-flex items-center gap-1"
-                      >
-                        <span>Manage</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => importMutation.mutate(survey.survey_id)}
-                      disabled={importMutation.isPending}
-                      className="h-8 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 inline-flex items-center gap-1"
-                    >
-                      <span>Import Survey</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+        {!isSurveysLoading && filteredSurveys.length > 0 ? (
+          <AdminPagination
+            page={safePage}
+            totalPages={totalPages}
+            total={filteredSurveys.length}
+            pageSize={pageSize}
+            pageSizeOptions={SURVEY_PAGE_SIZE_OPTIONS}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+          />
+        ) : null}
       </div>
 
       {/* 7. Screener Criteria & Qualifications Modal */}

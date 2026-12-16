@@ -11,8 +11,6 @@ import {
   Eye,
   CheckCircle2,
   Clock,
-  ChevronLeft,
-  ChevronRight,
   Image as ImageIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -64,7 +62,27 @@ const initialCaseStudies = [
 export default function AdminCaseStudies() {
   const [studies, setStudies] = useState(initialCaseStudies);
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const filteredStudies = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return studies;
+    return studies.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.client.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q)
+    );
+  }, [studies, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudies.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedStudies = React.useMemo(
+    () => filteredStudies.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredStudies, safePage, pageSize]
+  );
 
   return (
     <div className="space-y-8">
@@ -125,7 +143,7 @@ export default function AdminCaseStudies() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {studies.map((study) => (
+              {paginatedStudies.map((study) => (
                 <tr key={study.id} className="hover:bg-blue-50/40 transition-colors">
                   <td className="px-3 py-1.5 max-w-[240px] align-middle">
                     <div className="flex items-center gap-2">
@@ -191,31 +209,18 @@ export default function AdminCaseStudies() {
         </div>
 
         {/* Pagination */}
-        <div className="px-6 py-4 border-t border-gray-50 flex items-center justify-between">
-          <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-            Showing 5 of {studies.length} studies
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              className="w-8 h-8 rounded-lg border border-gray-100 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-30"
-              disabled
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <div className="flex items-center gap-1 mx-2">
-              {[1, 2, 3].map((i) => (
-                <button
-                  key={i}
-                  className={`w-8 h-8 rounded-lg font-black text-xs flex items-center justify-center transition-all ${i === 1 ? "bg-brand-primary text-white shadow-md shadow-brand-primary/20" : "text-gray-400 hover:bg-gray-50"}`}
-                >
-                  {i}
-                </button>
-              ))}
-            </div>
-            <button className="w-8 h-8 rounded-lg border border-gray-100 flex items-center justify-center text-gray-400 hover:bg-gray-50">
-              <ChevronRight size={16} />
-            </button>
-          </div>
+        <div className="px-6 pb-4">
+          <AdminPagination
+            page={safePage}
+            totalPages={totalPages}
+            total={filteredStudies.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+          />
         </div>
       </div>
 
@@ -344,4 +349,5 @@ export default function AdminCaseStudies() {
 }
 
 import { X } from "lucide-react";
+import { AdminPagination } from "@/components/crm/admin-table";
 import { CustomDropdown } from "@/components/ui/custom-dropdown";

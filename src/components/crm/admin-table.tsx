@@ -67,6 +67,9 @@ export function AdminTableToolbar({
   );
 }
 
+export const DEFAULT_PAGE_SIZE_OPTIONS = [25, 50, 100, 250, 500, 1000, 1500, 2000];
+export const SURVEY_PAGE_SIZE_OPTIONS = [250, 500, 1000, 1500, 2000];
+
 type AdminPaginationProps = {
   page: number;
   totalPages: number;
@@ -85,7 +88,7 @@ export function AdminPagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [10, 20, 50],
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
 }: AdminPaginationProps) {
   if (totalPages <= 1 && !onPageSizeChange) return null;
 
@@ -101,7 +104,7 @@ export function AdminPagination({
             value={pageSize}
             onValueChange={(val) => onPageSizeChange(Number(val))}
             searchable={false}
-            className="h-10 min-w-[118px] rounded-xl text-sm font-semibold text-gray-900"
+            className="h-10 min-w-[132px] rounded-xl text-sm font-semibold text-gray-900"
             aria-label="Rows per page"
           >
             {pageSizeOptions.map((n) => (

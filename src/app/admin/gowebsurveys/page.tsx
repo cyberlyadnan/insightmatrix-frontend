@@ -183,6 +183,7 @@ export default function GoWebSurveysAdminPage() {
       toast.success("GoWebSurveys study imported & entry link registered in PanelSurveys!");
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import survey"));
@@ -206,6 +207,7 @@ export default function GoWebSurveysAdminPage() {
       setSelectedSurveyIds([]);
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import selected surveys"));
@@ -222,6 +224,7 @@ export default function GoWebSurveysAdminPage() {
       }
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to remove imported survey"));
@@ -279,6 +282,7 @@ export default function GoWebSurveysAdminPage() {
       }
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
     },
     onError: (err: unknown) => {

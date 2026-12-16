@@ -225,4 +225,27 @@ export const goWebSurveysApi = {
     }>(`/gowebsurveys/surveys/${surveyId}/import`);
     return res.data.data;
   },
+
+  async syncActiveStatuses(): Promise<{
+    checkedActiveCount: number;
+    remoteActiveCount: number;
+    pausedCount: number;
+    completedCount: number;
+    allocationsUpdated: number;
+    skipped: boolean;
+    error?: string;
+  }> {
+    const res = await apiClient.post<{
+      data: {
+        checkedActiveCount: number;
+        remoteActiveCount: number;
+        pausedCount: number;
+        completedCount: number;
+        allocationsUpdated: number;
+        skipped: boolean;
+        error?: string;
+      };
+    }>("/gowebsurveys/sync-status");
+    return res.data.data;
+  },
 };

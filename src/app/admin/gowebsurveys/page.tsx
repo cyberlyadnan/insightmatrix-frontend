@@ -266,6 +266,26 @@ export default function GoWebSurveysAdminPage() {
     },
   });
 
+  const syncStatusMutation = useMutation({
+    mutationFn: () => goWebSurveysApi.syncActiveStatuses(),
+    onSuccess: (res) => {
+      if (res.error) {
+        toast.warning(`GoWeb status check skipped: ${res.error}`);
+      } else {
+        const deactivated = res.pausedCount + res.completedCount;
+        toast.success(
+          `Checked ${res.checkedActiveCount} active GoWeb survey(s); marked ${deactivated} inactive.`
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to sync active GoWeb statuses"));
+    },
+  });
+
   const handleOpenDetailsModal = async (
     survey: GoWebRemoteSurvey,
     initialTab: ModalTab = "qualifications"
@@ -461,6 +481,19 @@ export default function GoWebSurveysAdminPage() {
                 className={`w-3.5 h-3.5 text-blue-600 ${isSurveysLoading ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => syncStatusMutation.mutate()}
+              disabled={syncStatusMutation.isPending || isSurveysLoading}
+              className="inline-flex h-10 px-4 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-bold text-indigo-700 hover:bg-indigo-100 shadow-sm items-center gap-2 transition-all disabled:opacity-50"
+              title="Verify locally active GoWebSurveys studies and deactivate closed/inactive ones"
+            >
+              <Activity
+                className={`w-3.5 h-3.5 text-indigo-600 ${syncStatusMutation.isPending ? "animate-pulse" : ""}`}
+              />
+              <span>{syncStatusMutation.isPending ? "Checking..." : "Sync Active Status"}</span>
             </button>
 
             {selectedSurveyIds.length > 0 && (

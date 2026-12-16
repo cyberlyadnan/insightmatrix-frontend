@@ -19,6 +19,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Trash2,
@@ -51,6 +52,7 @@ import {
   deletePanelSurvey,
   listPanelSurveys,
   patchPanelSurveyStatus,
+  syncProviderStatuses,
   type PanelSurvey,
 } from "@/services/panel-survey";
 import { listAllSurveyCompanies } from "@/services/survey-company";
@@ -302,6 +304,28 @@ export default function AdminPanelSurveysPage() {
     onError: (e) => toast.error(parseApiError(e, "Failed to delete selected surveys")),
   });
 
+  const syncProviderStatusMutation = useMutation({
+    mutationFn: () => syncProviderStatuses(),
+    onSuccess: async (report) => {
+      const checked = report.goweb.checkedActiveCount + report.surveysherpa.checkedActiveCount;
+      const deactivated =
+        report.goweb.pausedCount +
+        report.goweb.completedCount +
+        report.surveysherpa.pausedCount +
+        report.surveysherpa.completedCount;
+      const errors = [report.goweb.error, report.surveysherpa.error].filter(Boolean);
+      if (errors.length > 0 && deactivated === 0) {
+        toast.warning(`Checked ${checked} active survey(s). Provider notice: ${errors[0]}`);
+      } else {
+        toast.success(
+          `Synced ${checked} active provider survey(s); deactivated ${deactivated} inactive study(s).`
+        );
+      }
+      await refresh();
+    },
+    onError: (e) => toast.error(parseApiError(e, "Failed to sync live provider statuses")),
+  });
+
   const totalPages = meta?.totalPages ?? 1;
 
   const handleExport = () => {
@@ -359,6 +383,25 @@ export default function AdminPanelSurveysPage() {
                 <span>Delete / Unimport ({selectedIds.length})</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => syncProviderStatusMutation.mutate()}
+              disabled={syncProviderStatusMutation.isPending}
+              className="inline-flex h-11 px-4 rounded-2xl border border-gray-200 bg-white text-gray-800 items-center gap-2 font-bold hover:bg-gray-50 shadow-sm text-sm disabled:opacity-50"
+              title="Check locally active GoWebSurveys & SurveySherpa studies and deactivate closed/inactive ones"
+            >
+              <RefreshCw
+                size={15}
+                className={
+                  syncProviderStatusMutation.isPending
+                    ? "animate-spin text-indigo-600"
+                    : "text-indigo-600"
+                }
+              />
+              <span>
+                {syncProviderStatusMutation.isPending ? "Syncing..." : "Sync Live Status"}
+              </span>
+            </button>
             <Link
               href={ROUTES.admin.surveysCreate}
               className="inline-flex h-11 px-5 rounded-2xl bg-brand-primary text-white items-center gap-2 font-bold hover:opacity-95 shadow-lg shadow-brand-primary/25 text-sm"
@@ -571,6 +614,25 @@ export default function AdminPanelSurveysPage() {
           <AdminTableSkeleton rows={8} />
         ) : items.length === 0 ? (
           <EmptyState icon={ClipboardList}>
+            <button
+              type="button"
+              onClick={() => syncProviderStatusMutation.mutate()}
+              disabled={syncProviderStatusMutation.isPending}
+              className="inline-flex h-11 px-4 rounded-2xl border border-gray-200 bg-white text-gray-800 items-center gap-2 font-bold hover:bg-gray-50 shadow-sm text-sm disabled:opacity-50"
+              title="Check locally active GoWebSurveys & SurveySherpa studies and deactivate closed/inactive ones"
+            >
+              <RefreshCw
+                size={15}
+                className={
+                  syncProviderStatusMutation.isPending
+                    ? "animate-spin text-indigo-600"
+                    : "text-indigo-600"
+                }
+              />
+              <span>
+                {syncProviderStatusMutation.isPending ? "Syncing..." : "Sync Live Status"}
+              </span>
+            </button>
             <Link
               href={ROUTES.admin.surveysCreate}
               className="inline-flex h-11 px-5 rounded-xl bg-gray-900 text-white items-center justify-center font-bold hover:bg-black"

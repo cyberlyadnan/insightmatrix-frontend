@@ -272,6 +272,36 @@ export async function patchPanelSurveyStatus(
   return data.data;
 }
 
+export type ProviderSyncStatusSummary = {
+  lastRunAt: string;
+  trigger: "scheduler" | "manual" | "catalog";
+  goweb: {
+    checkedActiveCount: number;
+    remoteActiveCount: number;
+    pausedCount: number;
+    completedCount: number;
+    allocationsUpdated: number;
+    skipped: boolean;
+    error?: string;
+  };
+  surveysherpa: {
+    checkedActiveCount: number;
+    remoteActiveCount: number;
+    pausedCount: number;
+    completedCount: number;
+    allocationsUpdated: number;
+    skipped: boolean;
+    error?: string;
+  };
+};
+
+export async function syncProviderStatuses(): Promise<ProviderSyncStatusSummary> {
+  const { data } = await apiClient.post<ApiEnvelope<ProviderSyncStatusSummary>>(
+    "/panel-surveys/sync-status"
+  );
+  return data.data;
+}
+
 export async function deletePanelSurvey(id: string): Promise<void> {
   await apiClient.delete(`/panel-surveys/${id}`);
 }

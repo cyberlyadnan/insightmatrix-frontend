@@ -181,4 +181,30 @@ export const surveySherpaApi = {
     }>("/surveysherpa/sync", { surveyAudience: "internal", ...options });
     return res.data.data;
   },
+
+  /**
+   * Check locally active SurveySherpa studies and mark inactive remote ones inactive locally
+   */
+  async syncActiveStatuses(): Promise<{
+    checkedActiveCount: number;
+    remoteActiveCount: number;
+    pausedCount: number;
+    completedCount: number;
+    allocationsUpdated: number;
+    skipped: boolean;
+    error?: string;
+  }> {
+    const res = await apiClient.post<{
+      data: {
+        checkedActiveCount: number;
+        remoteActiveCount: number;
+        pausedCount: number;
+        completedCount: number;
+        allocationsUpdated: number;
+        skipped: boolean;
+        error?: string;
+      };
+    }>("/surveysherpa/sync-status");
+    return res.data.data;
+  },
 };

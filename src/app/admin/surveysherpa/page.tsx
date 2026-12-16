@@ -227,6 +227,26 @@ export default function SurveySherpaAdminPage() {
     },
   });
 
+  const syncStatusMutation = useMutation({
+    mutationFn: () => surveySherpaApi.syncActiveStatuses(),
+    onSuccess: (res) => {
+      if (res.error) {
+        toast.warning(`SurveySherpa status check skipped: ${res.error}`);
+      } else {
+        const deactivated = res.pausedCount + res.completedCount;
+        toast.success(
+          `Checked ${res.checkedActiveCount} active Sherpa survey(s); marked ${deactivated} inactive.`
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Failed to sync active SurveySherpa statuses"));
+    },
+  });
+
   // View survey details & screener criteria
   const handleViewQualifications = async (survey: SurveySherpaRemoteSurvey) => {
     setIsLoadingDetails(true);
@@ -359,6 +379,19 @@ export default function SurveySherpaAdminPage() {
                 className={`w-3.5 h-3.5 text-blue-600 ${isSurveysLoading ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => syncStatusMutation.mutate()}
+              disabled={syncStatusMutation.isPending || isSurveysLoading}
+              className="inline-flex h-10 px-4 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-bold text-indigo-700 hover:bg-indigo-100 shadow-sm items-center gap-2 transition-all disabled:opacity-50"
+              title="Check locally active SurveySherpa studies and deactivate closed/inactive ones"
+            >
+              <Activity
+                className={`w-3.5 h-3.5 text-indigo-600 ${syncStatusMutation.isPending ? "animate-pulse" : ""}`}
+              />
+              <span>{syncStatusMutation.isPending ? "Checking..." : "Sync Active Status"}</span>
             </button>
 
             <button

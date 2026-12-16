@@ -41,11 +41,39 @@ export function surveyCountries(item: VendorPortalAllocation): string[] {
   return countries.length ? [...new Set(countries)] : ["GLOBAL"];
 }
 
+export function resolveVendorSurveyStatusBucket(
+  item: VendorPortalAllocation
+): "active" | "inactive" | "completed" {
+  if (item.status === "completed") return "completed";
+  if (
+    item.status === "paused" ||
+    item.status === "closed" ||
+    (item.status === "active" && Boolean(item.surveyStatus) && item.surveyStatus !== "active")
+  ) {
+    return "inactive";
+  }
+  return "active";
+}
+
 export function filterVendorSurveys(items: VendorPortalAllocation[], filters: SurveyFilters) {
   const country = normalizeSurveyCountry(filters.country);
   const terms = normalized(filters.title).split(/\s+/).filter(Boolean);
   return items.filter((item) => {
-    if (filters.status && item.status !== filters.status) return false;
+    if (filters.status === "active" && resolveVendorSurveyStatusBucket(item) !== "active") {
+      return false;
+    } else if (
+      filters.status === "inactive" &&
+      resolveVendorSurveyStatusBucket(item) !== "inactive"
+    ) {
+      return false;
+    } else if (
+      filters.status &&
+      filters.status !== "active" &&
+      filters.status !== "inactive" &&
+      item.status !== filters.status
+    ) {
+      return false;
+    }
     if (filters.isAccepted && (item.vendorResponseStatus || "pending") !== filters.isAccepted)
       return false;
     const countries = surveyCountries(item);

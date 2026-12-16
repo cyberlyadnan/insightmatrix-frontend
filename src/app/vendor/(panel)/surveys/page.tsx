@@ -9,6 +9,7 @@ import {
   EMPTY_SURVEY_FILTERS,
   filterVendorSurveys,
   normalizeSurveyCountry,
+  resolveVendorSurveyStatusBucket,
   surveyCategories,
   surveyCountries,
   type SurveyFilters,
@@ -273,11 +274,21 @@ function VendorSurveysContent({ initialCountry }: { initialCountry: string }) {
     setPage(1);
   };
 
-  // Top 4 KPI counts (matching Screenshot: Total Projects, Active, InActive, Complete)
+  // Top 4 KPI counts (Total Projects, Active, Inactive / Paused, Complete)
   const totalProjects = items.length;
-  const activeCount = items.filter((i) => i.status === "active").length;
-  const inactiveCount = items.filter((i) => i.status === "paused" || i.status === "closed").length;
-  const completedProjectsCount = items.filter((i) => i.status === "completed").length;
+  const activeCount = items.filter((i) => resolveVendorSurveyStatusBucket(i) === "active").length;
+  const inactiveCount = items.filter(
+    (i) => resolveVendorSurveyStatusBucket(i) === "inactive"
+  ).length;
+  const completedProjectsCount = items.filter(
+    (i) => resolveVendorSurveyStatusBucket(i) === "completed"
+  ).length;
+
+  const handleStatusCardClick = (targetStatus: "" | "active" | "inactive" | "completed") => {
+    const nextStatus =
+      targetStatus === "" ? "" : draftFilters.status === targetStatus ? "" : targetStatus;
+    updateFilter("status", nextStatus);
+  };
 
   const hasActiveFilters = Boolean(
     appliedFilters.country ||
@@ -357,35 +368,87 @@ function VendorSurveysContent({ initialCountry }: { initialCountry: string }) {
 
   return (
     <div className="space-y-6 pb-10 text-slate-900">
-      {/* Top 4 KPI Summary Cards (Matches Screenshot aesthetic) */}
+      {/* Top 4 KPI Summary Filter Buttons (Click to filter Total / Active / Inactive / Complete) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-gradient-to-br from-[#e0e4ff] via-[#e8ebff] to-[#f1f3ff] border border-indigo-200/70 px-5 py-5 text-center shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleStatusCardClick("")}
+          aria-pressed={draftFilters.status === ""}
+          className={cn(
+            "rounded-2xl bg-gradient-to-br from-[#e0e4ff] via-[#e8ebff] to-[#f1f3ff] border px-5 py-5 text-center shadow-sm transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
+            draftFilters.status === ""
+              ? "border-indigo-500 ring-2 ring-indigo-500/30"
+              : "border-indigo-200/70 opacity-85 hover:opacity-100"
+          )}
+        >
           <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
             {formatNumber(totalProjects)}
           </p>
           <p className="mt-1 text-xs font-bold text-slate-700">Total Projects</p>
-        </div>
+          <span className="mt-1.5 inline-block rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+            {draftFilters.status === "" ? "Showing All" : "Show All"}
+          </span>
+        </button>
 
-        <div className="rounded-2xl bg-gradient-to-br from-[#ffd6e0] via-[#ffe0e8] to-[#fff0f4] border border-rose-200/70 px-5 py-5 text-center shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleStatusCardClick("active")}
+          aria-pressed={draftFilters.status === "active"}
+          className={cn(
+            "rounded-2xl bg-gradient-to-br from-[#ffd6e0] via-[#ffe0e8] to-[#fff0f4] border px-5 py-5 text-center shadow-sm transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
+            draftFilters.status === "active"
+              ? "border-rose-500 ring-2 ring-rose-500/30"
+              : "border-rose-200/70 opacity-85 hover:opacity-100"
+          )}
+        >
           <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
             {formatNumber(activeCount)}
           </p>
           <p className="mt-1 text-xs font-bold text-slate-700">Active</p>
-        </div>
+          <span className="mt-1.5 inline-block rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-700">
+            {draftFilters.status === "active" ? "Filtered" : "Click to filter"}
+          </span>
+        </button>
 
-        <div className="rounded-2xl bg-gradient-to-br from-[#bff7f0] via-[#d2faf5] to-[#e6fcf9] border border-teal-200/70 px-5 py-5 text-center shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleStatusCardClick("inactive")}
+          aria-pressed={draftFilters.status === "inactive"}
+          className={cn(
+            "rounded-2xl bg-gradient-to-br from-[#bff7f0] via-[#d2faf5] to-[#e6fcf9] border px-5 py-5 text-center shadow-sm transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
+            draftFilters.status === "inactive"
+              ? "border-teal-600 ring-2 ring-teal-500/35"
+              : "border-teal-200/70 opacity-85 hover:opacity-100"
+          )}
+        >
           <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
             {formatNumber(inactiveCount)}
           </p>
           <p className="mt-1 text-xs font-bold text-slate-700">Inactive / Paused</p>
-        </div>
+          <span className="mt-1.5 inline-block rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-800">
+            {draftFilters.status === "inactive" ? "Filtered" : "Click to filter"}
+          </span>
+        </button>
 
-        <div className="rounded-2xl bg-gradient-to-br from-[#c7ecff] via-[#daf3ff] to-[#edfaff] border border-sky-200/70 px-5 py-5 text-center shadow-sm">
+        <button
+          type="button"
+          onClick={() => handleStatusCardClick("completed")}
+          aria-pressed={draftFilters.status === "completed"}
+          className={cn(
+            "rounded-2xl bg-gradient-to-br from-[#c7ecff] via-[#daf3ff] to-[#edfaff] border px-5 py-5 text-center shadow-sm transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99]",
+            draftFilters.status === "completed"
+              ? "border-sky-600 ring-2 ring-sky-500/35"
+              : "border-sky-200/70 opacity-85 hover:opacity-100"
+          )}
+        >
           <p className="text-3xl font-black tracking-tight text-slate-900 tabular-nums">
             {formatNumber(completedProjectsCount)}
           </p>
           <p className="mt-1 text-xs font-bold text-slate-700">Complete</p>
-        </div>
+          <span className="mt-1.5 inline-block rounded-full bg-white/75 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-800">
+            {draftFilters.status === "completed" ? "Filtered" : "Click to filter"}
+          </span>
+        </button>
       </div>
 
       {/* Collapsible Search assigned surveys Filter Card */}
@@ -477,6 +540,7 @@ function VendorSurveysContent({ initialCountry }: { initialCountry: string }) {
                   className={selectFieldClass}
                 >
                   <option value="">All Project Statuses</option>
+                  <option value="inactive">Inactive / Paused</option>
                   {VENDOR_ALLOCATION_STATUSES.map((st) => (
                     <option key={st} value={st}>
                       {VENDOR_ALLOCATION_STATUS_LABELS[st]}

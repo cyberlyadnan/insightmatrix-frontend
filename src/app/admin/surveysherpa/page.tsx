@@ -7,25 +7,19 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  Check,
   CheckCircle2,
   Clock,
   Coins,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   Filter,
-  Globe,
   Key,
   Layers,
-  ListFilter,
   Loader2,
-  Lock,
-  Percent,
   RefreshCw,
   Search,
-  ShieldAlert,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Zap,
@@ -110,6 +104,14 @@ export default function SurveySherpaAdminPage() {
   const [importFilter, setImportFilter] = useState<"all" | "imported" | "not_imported">("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(250);
+  const [selectedSurveyIds, setSelectedSurveyIds] = useState<number[]>([]);
+  const [importProgress, setImportProgress] = useState<{
+    processed: number;
+    total: number;
+    created: number;
+    updated: number;
+    failed: number;
+  } | null>(null);
   const [showConfig, setShowConfig] = useState(false);
   const [showSecretKey, setShowSecretKey] = useState(false);
   const [accessKeyInput, setAccessKeyInput] = useState("");
@@ -193,11 +195,77 @@ export default function SurveySherpaAdminPage() {
           ),
         };
       });
+      setSelectedSurveyIds((prev) => prev.filter((id) => Number(id) !== Number(surveyId)));
       queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
       queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import survey"));
+    },
+  });
+
+  const importSelectedMutation = useMutation({
+    mutationFn: (surveyIds: number[]) => {
+      setImportProgress({
+        processed: 0,
+        total: surveyIds.length,
+        created: 0,
+        updated: 0,
+        failed: 0,
+      });
+      return surveySherpaApi.importSelected(surveyIds, {
+        autoActivate: true,
+        syncQualifications: true,
+        surveyAudience: "internal",
+        onProgress: (p) => {
+          setImportProgress({
+            processed: p.processed,
+            total: p.total,
+            created: p.created,
+            updated: p.updated,
+            failed: p.failed,
+          });
+        },
+      });
+    },
+    onSuccess: (res) => {
+      setImportProgress(null);
+      toast.success(
+        `Imported selected: ${res.created} created, ${res.updated} updated${
+          res.failed ? `, ${res.failed} failed` : ""
+        }.`
+      );
+      const importedSet = new Set(res.importedIds ?? []);
+      if (importedSet.size > 0) {
+        queryClient.setQueryData<{
+          surveys: SurveySherpaRemoteSurvey[];
+          languages: { id: number; name: string }[];
+          requiresValidKey?: boolean;
+        }>(["surveysherpa", "surveys"], (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            surveys: prev.surveys.map((s) =>
+              importedSet.has(Number(s.survey_id))
+                ? {
+                    ...s,
+                    isImported: true,
+                    localSurveyId: res.importedSurveyIds?.[String(s.survey_id)] || s.localSurveyId,
+                    localStatus: s.localStatus ?? "active",
+                    localRemainingQuota: s.complete_required ?? s.localRemainingQuota,
+                  }
+                : s
+            ),
+          };
+        });
+      }
+      setSelectedSurveyIds([]);
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
+    },
+    onError: (err: unknown) => {
+      setImportProgress(null);
+      toast.error(getErrorMessage(err, "Failed to import selected surveys"));
     },
   });
 
@@ -354,6 +422,46 @@ export default function SurveySherpaAdminPage() {
     [filteredSurveys, safePage, pageSize]
   );
 
+  const unimportedPageIds = useMemo(
+    () => paginatedSurveys.filter((s) => !s.isImported).map((s) => Number(s.survey_id)),
+    [paginatedSurveys]
+  );
+  const unimportedFilteredIds = useMemo(
+    () => filteredSurveys.filter((s) => !s.isImported).map((s) => Number(s.survey_id)),
+    [filteredSurveys]
+  );
+
+  const selectedSurveyIdSet = useMemo(() => new Set(selectedSurveyIds), [selectedSurveyIds]);
+  const allUnimportedOnPageSelected =
+    unimportedPageIds.length > 0 && unimportedPageIds.every((id) => selectedSurveyIdSet.has(id));
+  const allUnimportedFilteredSelected =
+    unimportedFilteredIds.length > 0 &&
+    unimportedFilteredIds.every((id) => selectedSurveyIdSet.has(id));
+
+  const toggleSelectSurvey = (surveyId: number) => {
+    setSelectedSurveyIds((prev) =>
+      prev.includes(surveyId) ? prev.filter((id) => id !== surveyId) : [...prev, surveyId]
+    );
+  };
+
+  const toggleSelectPage = () => {
+    if (allUnimportedOnPageSelected) {
+      const pageSet = new Set(unimportedPageIds);
+      setSelectedSurveyIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedSurveyIds((prev) => Array.from(new Set([...prev, ...unimportedPageIds])));
+    }
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (allUnimportedFilteredSelected) {
+      const filteredSet = new Set(unimportedFilteredIds);
+      setSelectedSurveyIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      setSelectedSurveyIds((prev) => Array.from(new Set([...prev, ...unimportedFilteredIds])));
+    }
+  };
+
   const totalRemote = remoteData?.surveys?.length || 0;
   const totalImported = remoteData?.surveys?.filter((s) => Boolean(s?.isImported)).length || 0;
   const avgCpi =
@@ -439,6 +547,37 @@ export default function SurveySherpaAdminPage() {
                 className={`w-3.5 h-3.5 text-indigo-600 ${syncStatusMutation.isPending ? "animate-pulse" : ""}`}
               />
               <span>{syncStatusMutation.isPending ? "Checking..." : "Sync Active Status"}</span>
+            </button>
+
+            {selectedSurveyIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedSurveyIds([])}
+                className="inline-flex h-10 px-3 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-600 hover:bg-gray-50 shadow-sm items-center transition-all"
+              >
+                Clear ({selectedSurveyIds.length})
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => importSelectedMutation.mutate(selectedSurveyIds)}
+              disabled={selectedSurveyIds.length === 0 || importSelectedMutation.isPending}
+              className="inline-flex h-10 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-xs font-black text-white hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 items-center gap-2 transition-all disabled:opacity-50"
+              title="Select surveys using checkboxes below to manually import them"
+            >
+              {importSelectedMutation.isPending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {importSelectedMutation.isPending && importProgress
+                  ? `Importing ${importProgress.processed} / ${importProgress.total}…`
+                  : selectedSurveyIds.length > 0
+                    ? `Import Selected (${selectedSurveyIds.length})`
+                    : "Select Surveys to Import"}
+              </span>
             </button>
 
             <button
@@ -689,6 +828,36 @@ export default function SurveySherpaAdminPage() {
 
       {/* 4. Main White Card Container with Table Toolbar */}
       <div className="rounded-[2rem] border border-gray-100 bg-white p-5 md:p-6 shadow-sm">
+        {importProgress && (
+          <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-emerald-900 inline-flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                Importing selected SurveySherpa studies ({importProgress.processed} /{" "}
+                {importProgress.total})
+              </span>
+              <span className="font-mono font-semibold text-emerald-700">
+                {importProgress.created} created · {importProgress.updated} updated
+                {importProgress.failed > 0 ? ` · ${importProgress.failed} failed` : ""}
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-emerald-100 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-600 to-teal-600 transition-all duration-300"
+                style={{
+                  width: `${
+                    importProgress.total > 0
+                      ? Math.min(
+                          100,
+                          Math.round((importProgress.processed / importProgress.total) * 100)
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           {/* Search bar */}
@@ -737,6 +906,25 @@ export default function SurveySherpaAdminPage() {
               <option value="not_imported">Not In Catalog</option>
             </CustomDropdown>
 
+            <button
+              type="button"
+              disabled={unimportedFilteredIds.length === 0}
+              onClick={toggleSelectAllFiltered}
+              className={`h-10 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition-colors shadow-sm ${
+                allUnimportedFilteredSelected
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+              title="Select all unimported surveys matching current filters"
+            >
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
+              <span>
+                {allUnimportedFilteredSelected
+                  ? `Deselect All (${unimportedFilteredIds.length})`
+                  : `Select All (${unimportedFilteredIds.length})`}
+              </span>
+            </button>
+
             {/* Export CSV */}
             <button
               type="button"
@@ -756,6 +944,16 @@ export default function SurveySherpaAdminPage() {
           <table className="w-full min-w-[840px] text-left text-xs text-slate-800">
             <thead className="bg-[#091428] text-white">
               <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-100">
+                <th className="py-2.5 px-3 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all unimported surveys on this page"
+                    checked={allUnimportedOnPageSelected}
+                    disabled={unimportedPageIds.length === 0}
+                    onChange={toggleSelectPage}
+                    className="h-3.5 w-3.5 rounded border-slate-500 accent-emerald-500 cursor-pointer disabled:opacity-40"
+                  />
+                </th>
                 <th className="py-2.5 px-3">Survey ID</th>
                 <th className="py-2.5 px-3">Campaign / Name</th>
                 <th className="py-2.5 px-3">CPI (USD)</th>
@@ -769,7 +967,7 @@ export default function SurveySherpaAdminPage() {
             <tbody className="divide-y divide-slate-100 font-medium">
               {isSurveysLoading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-500">
+                  <td colSpan={9} className="py-12 text-center text-gray-500">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-emerald-600 mb-2" />
                     <p className="text-sm font-bold text-gray-800">
                       Connecting to SurveySherpa exchange…
@@ -781,7 +979,7 @@ export default function SurveySherpaAdminPage() {
                 </tr>
               ) : filteredSurveys.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-500">
+                  <td colSpan={9} className="py-12 text-center text-gray-500">
                     {remoteData?.requiresValidKey ? (
                       <div className="max-w-md mx-auto space-y-3 p-4 bg-amber-50/60 rounded-2xl border border-amber-200/70">
                         <Key className="mx-auto h-8 w-8 text-amber-500" />
@@ -807,6 +1005,17 @@ export default function SurveySherpaAdminPage() {
               ) : (
                 paginatedSurveys.map((survey) => (
                   <tr key={survey.survey_id} className="hover:bg-slate-50/80 transition-colors">
+                    {/* Manual Selection Checkbox */}
+                    <td className="py-2.5 px-3 text-center align-middle">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select SurveySherpa #${survey.survey_id}`}
+                        disabled={Boolean(survey.isImported)}
+                        checked={selectedSurveyIdSet.has(Number(survey.survey_id))}
+                        onChange={() => toggleSelectSurvey(Number(survey.survey_id))}
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-600 cursor-pointer disabled:opacity-30"
+                      />
+                    </td>
                     {/* Survey ID */}
                     <td className="py-2.5 px-3 font-mono text-xs font-bold text-slate-800 whitespace-nowrap align-middle">
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 border border-slate-200">

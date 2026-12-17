@@ -204,6 +204,7 @@ export const goWebSurveysApi = {
     failed: number;
     errors: string[];
     importedIds: string[];
+    importedSurveyIds: Record<string, string>;
   }> {
     const CHUNK_SIZE = 6;
     const CONCURRENCY = 2;
@@ -220,6 +221,7 @@ export const goWebSurveysApi = {
     let processed = 0;
     const errors: string[] = [];
     const importedIds: string[] = [];
+    const importedSurveyIds: Record<string, string> = {};
 
     let cursor = 0;
     const workers = Array.from(
@@ -234,6 +236,7 @@ export const goWebSurveysApi = {
               updated: number;
               failed: number;
               errors: string[];
+              importedSurveyIds?: Record<string, string>;
             };
           }>(
             "/gowebsurveys/import-selected",
@@ -253,6 +256,9 @@ export const goWebSurveysApi = {
           processed += chunk.length;
           if (d?.errors?.length) {
             errors.push(...d.errors);
+          }
+          if (d?.importedSurveyIds) {
+            Object.assign(importedSurveyIds, d.importedSurveyIds);
           }
           const errorIdSet = new Set(
             (d?.errors ?? []).map((msg) => {
@@ -280,7 +286,7 @@ export const goWebSurveysApi = {
 
     await Promise.all(workers);
 
-    return { totalRemote, created, updated, failed, errors, importedIds };
+    return { totalRemote, created, updated, failed, errors, importedIds, importedSurveyIds };
   },
 
   async removeImportedSurvey(

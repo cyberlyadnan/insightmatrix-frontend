@@ -156,6 +156,120 @@ export const surveySherpaApi = {
   },
 
   /**
+   * Import selected surveys into InsightMatrix PanelSurvey in batches
+   */
+  async importSelected(
+    surveyIds: Array<number | string>,
+    options?: {
+      autoActivate?: boolean;
+      syncQualifications?: boolean;
+      defaultStatus?: string;
+      surveyAudience?: string;
+      onProgress?: (progress: {
+        processed: number;
+        total: number;
+        created: number;
+        updated: number;
+        failed: number;
+        importedIds: number[];
+      }) => void;
+    }
+  ): Promise<{
+    totalRemote: number;
+    created: number;
+    updated: number;
+    failed: number;
+    errors: string[];
+    importedIds: number[];
+    importedSurveyIds: Record<string, string>;
+  }> {
+    const CHUNK_SIZE = 6;
+    const CONCURRENCY = 2;
+    const cleanIds = Array.from(
+      new Set(surveyIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0))
+    );
+    const chunks: number[][] = [];
+    for (let i = 0; i < cleanIds.length; i += CHUNK_SIZE) {
+      chunks.push(cleanIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const { onProgress, ...payloadOptions } = options ?? {};
+    let totalRemote = 0;
+    let created = 0;
+    let updated = 0;
+    let failed = 0;
+    let processed = 0;
+    const errors: string[] = [];
+    const importedIds: number[] = [];
+    const importedSurveyIds: Record<string, string> = {};
+
+    let cursor = 0;
+    const workers = Array.from(
+      { length: Math.min(CONCURRENCY, Math.max(1, chunks.length)) },
+      async () => {
+        while (cursor < chunks.length) {
+          const chunk = chunks[cursor++];
+          const res = await apiClient.post<{
+            data: {
+              totalRemote: number;
+              created: number;
+              updated: number;
+              failed: number;
+              errors: string[];
+              importedSurveyIds?: Record<string, string>;
+            };
+          }>(
+            "/surveysherpa/import-selected",
+            {
+              surveyIds: chunk,
+              autoActivate: true,
+              syncQualifications: true,
+              surveyAudience: "internal",
+              ...payloadOptions,
+            },
+            { timeout: 120_000 }
+          );
+          const d = res.data.data;
+          totalRemote += d?.totalRemote ?? 0;
+          created += d?.created ?? 0;
+          updated += d?.updated ?? 0;
+          failed += d?.failed ?? 0;
+          processed += chunk.length;
+          if (d?.errors?.length) {
+            errors.push(...d.errors);
+          }
+          if (d?.importedSurveyIds) {
+            Object.assign(importedSurveyIds, d.importedSurveyIds);
+          }
+          const errorIdSet = new Set(
+            (d?.errors ?? []).map((msg) => {
+              const m = msg.match(/Survey\s+(\d+)/i);
+              return m ? Number(m[1]) : 0;
+            })
+          );
+          for (const id of chunk) {
+            if (!errorIdSet.has(id)) {
+              importedIds.push(id);
+            }
+          }
+          onProgress?.({
+            processed: Math.min(processed, cleanIds.length),
+            total: cleanIds.length,
+            created,
+            updated,
+            failed,
+            importedIds: [...importedIds],
+          });
+        }
+      }
+    );
+
+    await Promise.all(workers);
+
+    return { totalRemote, created, updated, failed, errors, importedIds, importedSurveyIds };
+  },
+
+  /**
    * Trigger full sync of all surveys
    */
   async syncAll(options?: {

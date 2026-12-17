@@ -275,6 +275,7 @@ export default function GoWebSurveysAdminPage() {
                 ? {
                     ...s,
                     isImported: true,
+                    localSurveyId: res.importedSurveyIds?.[String(s.surveyID)] || s.localSurveyId,
                     localStatus: s.localStatus ?? "active",
                   }
                 : s
@@ -482,9 +483,17 @@ export default function GoWebSurveysAdminPage() {
     [paginatedSurveys]
   );
 
+  const unimportedFilteredIds = useMemo(
+    () => filteredSurveys.filter((s) => !s.isImported).map((s) => String(s.surveyID)),
+    [filteredSurveys]
+  );
+
   const selectedSurveyIdSet = useMemo(() => new Set(selectedSurveyIds), [selectedSurveyIds]);
   const allUnimportedOnPageSelected =
     unimportedPageIds.length > 0 && unimportedPageIds.every((id) => selectedSurveyIdSet.has(id));
+  const allUnimportedFilteredSelected =
+    unimportedFilteredIds.length > 0 &&
+    unimportedFilteredIds.every((id) => selectedSurveyIdSet.has(id));
 
   const toggleSelectSurvey = (surveyId: string) => {
     setSelectedSurveyIds((prev) =>
@@ -498,6 +507,15 @@ export default function GoWebSurveysAdminPage() {
       setSelectedSurveyIds((prev) => prev.filter((id) => !pageSet.has(id)));
     } else {
       setSelectedSurveyIds((prev) => Array.from(new Set([...prev, ...unimportedPageIds])));
+    }
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (allUnimportedFilteredSelected) {
+      const filteredSet = new Set(unimportedFilteredIds);
+      setSelectedSurveyIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      setSelectedSurveyIds((prev) => Array.from(new Set([...prev, ...unimportedFilteredIds])));
     }
   };
 
@@ -977,6 +995,25 @@ export default function GoWebSurveysAdminPage() {
               <option value="imported">Imported in IMX</option>
               <option value="not_imported">Not In Catalog</option>
             </CustomDropdown>
+
+            <button
+              type="button"
+              disabled={unimportedFilteredIds.length === 0}
+              onClick={toggleSelectAllFiltered}
+              className={`h-10 px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition-colors shadow-sm ${
+                allUnimportedFilteredSelected
+                  ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+              title="Select all unimported surveys matching current filters"
+            >
+              <Check className="h-3.5 w-3.5 text-blue-600" />
+              <span>
+                {allUnimportedFilteredSelected
+                  ? `Deselect All (${unimportedFilteredIds.length})`
+                  : `Select All (${unimportedFilteredIds.length})`}
+              </span>
+            </button>
 
             <button
               type="button"

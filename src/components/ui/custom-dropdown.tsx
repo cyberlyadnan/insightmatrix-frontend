@@ -276,14 +276,22 @@ export const CustomDropdown = forwardRef<HTMLButtonElement, CustomDropdownProps>
       [isControlled, onValueChange, onChange, name, closeMenu]
     );
 
-    // Reposition on scroll / resize while open
+    // Reposition on scroll / resize while open (rAF-throttled to prevent scroll jank)
     useEffect(() => {
       if (!open) return;
       computeCoords();
-      const handleReposition = () => computeCoords();
-      window.addEventListener("scroll", handleReposition, true);
-      window.addEventListener("resize", handleReposition);
+      let rafId = 0;
+      const handleReposition = () => {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          computeCoords();
+        });
+      };
+      window.addEventListener("scroll", handleReposition, { capture: true, passive: true });
+      window.addEventListener("resize", handleReposition, { passive: true });
       return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
         window.removeEventListener("scroll", handleReposition, true);
         window.removeEventListener("resize", handleReposition);
       };

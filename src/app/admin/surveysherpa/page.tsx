@@ -162,11 +162,39 @@ export default function SurveySherpaAdminPage() {
   const importMutation = useMutation({
     mutationFn: (surveyId: number) =>
       surveySherpaApi.importSurvey(surveyId, { autoActivate: true, surveyAudience: "internal" }),
-    onSuccess: () => {
+    onSuccess: (res, surveyId) => {
       toast.success("Survey imported into InsightMatrix PanelSurveys (Internal)!");
-      queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
-      queryClient.invalidateQueries({ queryKey: ["panelSurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
+      const savedSurvey = (res.survey ?? {}) as {
+        id?: string;
+        _id?: string;
+        surveyStatus?: string;
+        remainingQuota?: number;
+      };
+      const localId = String(savedSurvey.id ?? savedSurvey._id ?? "");
+      queryClient.setQueryData<{
+        surveys: SurveySherpaRemoteSurvey[];
+        languages: { id: number; name: string }[];
+        requiresValidKey?: boolean;
+      }>(["surveysherpa", "surveys"], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          surveys: prev.surveys.map((s) =>
+            Number(s.survey_id) === Number(surveyId)
+              ? {
+                  ...s,
+                  isImported: true,
+                  localSurveyId: localId || s.localSurveyId,
+                  localStatus: savedSurvey.surveyStatus ?? "active",
+                  localRemainingQuota:
+                    savedSurvey.remainingQuota ?? s.complete_required ?? s.localRemainingQuota,
+                }
+              : s
+          ),
+        };
+      });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import survey"));
@@ -181,10 +209,28 @@ export default function SurveySherpaAdminPage() {
       } else {
         toast.info(`SurveySherpa #${surveyId} was already removed.`);
       }
-      queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
-      queryClient.invalidateQueries({ queryKey: ["panelSurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+      queryClient.setQueryData<{
+        surveys: SurveySherpaRemoteSurvey[];
+        languages: { id: number; name: string }[];
+        requiresValidKey?: boolean;
+      }>(["surveysherpa", "surveys"], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          surveys: prev.surveys.map((s) =>
+            Number(s.survey_id) === Number(surveyId)
+              ? {
+                  ...s,
+                  isImported: false,
+                  localSurveyId: undefined,
+                  localStatus: undefined,
+                }
+              : s
+          ),
+        };
+      });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to remove imported survey"));
@@ -202,7 +248,8 @@ export default function SurveySherpaAdminPage() {
     onSuccess: (data) => {
       toast.success(`Sync complete: ${data.created} created, ${data.updated} updated.`);
       queryClient.invalidateQueries({ queryKey: ["surveysherpa"] });
-      queryClient.invalidateQueries({ queryKey: ["panelSurveys"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Sync failed"));

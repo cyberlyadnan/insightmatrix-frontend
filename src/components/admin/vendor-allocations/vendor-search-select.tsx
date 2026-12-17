@@ -47,6 +47,9 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; dotClas
   },
 };
 
+const INITIAL_VENDOR_LIMIT = 100;
+const VENDOR_RENDER_STEP = 100;
+
 export function VendorSearchSelect({
   values,
   onChange,
@@ -58,6 +61,7 @@ export function VendorSearchSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_VENDOR_LIMIT);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -71,6 +75,7 @@ export function VendorSearchSelect({
     setOpen(false);
     setSearch("");
     setStatusFilter("all");
+    setVisibleLimit(INITIAL_VENDOR_LIMIT);
   };
 
   const handleToggle = () => {
@@ -380,69 +385,84 @@ export function VendorSearchSelect({
                 )}
               </div>
             ) : (
-              filteredVendors.map((vendor) => {
-                const isSelected = selectedSet.has(vendor.id);
-                const isSuspended = vendor.status === "suspended";
-                const statusCfg = STATUS_CONFIG[vendor.status || "active"] || STATUS_CONFIG.active;
+              <>
+                {filteredVendors.slice(0, visibleLimit).map((vendor) => {
+                  const isSelected = selectedSet.has(vendor.id);
+                  const isSuspended = vendor.status === "suspended";
+                  const statusCfg =
+                    STATUS_CONFIG[vendor.status || "active"] || STATUS_CONFIG.active;
 
-                return (
-                  <div
-                    key={vendor.id}
-                    onClick={() => handleToggleVendor(vendor)}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all my-0.5",
-                      isSuspended
-                        ? "opacity-55 cursor-not-allowed bg-gray-50/50 border border-transparent text-gray-500"
-                        : isSelected
-                          ? "bg-teal-50/70 border border-teal-200/80 text-gray-900 cursor-pointer"
-                          : "hover:bg-gray-50/90 border border-transparent text-gray-700 cursor-pointer"
-                    )}
-                  >
-                    <div className="shrink-0 flex items-center justify-center">
-                      {isSelected ? (
-                        <div className="h-5 w-5 rounded-md bg-teal-600 text-white flex items-center justify-center shadow-2xs">
-                          <Check className="h-3.5 w-3.5 stroke-[3]" />
-                        </div>
-                      ) : (
-                        <div className="h-5 w-5 rounded-md border-2 border-gray-300 bg-white" />
-                      )}
-                    </div>
-
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
-                      {vendor.vendorCode}
-                    </span>
-
-                    <span className="text-sm font-semibold text-gray-900 truncate flex-1 min-w-0">
-                      {vendor.companyName}
-                    </span>
-
-                    <span className="text-xs text-gray-500 shrink-0 items-center gap-2 font-medium max-w-[200px] truncate hidden sm:inline-flex">
-                      {vendor.contactPerson && (
-                        <span className="truncate">{vendor.contactPerson}</span>
-                      )}
-                      {vendor.email && (
-                        <span className="text-gray-400 truncate">({vendor.email})</span>
-                      )}
-                    </span>
-
-                    {typeof vendor.totalCompletes === "number" ? (
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0 border border-slate-200 hidden md:inline-flex">
-                        {vendor.totalCompletes.toLocaleString()} completes
-                      </span>
-                    ) : null}
-
-                    <span
+                  return (
+                    <div
+                      key={vendor.id}
+                      onClick={() => handleToggleVendor(vendor)}
                       className={cn(
-                        "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
-                        statusCfg.badgeClass
+                        "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all my-0.5",
+                        isSuspended
+                          ? "opacity-55 cursor-not-allowed bg-gray-50/50 border border-transparent text-gray-500"
+                          : isSelected
+                            ? "bg-teal-50/70 border border-teal-200/80 text-gray-900 cursor-pointer"
+                            : "hover:bg-gray-50/90 border border-transparent text-gray-700 cursor-pointer"
                       )}
                     >
-                      <span className={cn("h-1.5 w-1.5 rounded-full", statusCfg.dotClass)} />
-                      {statusCfg.label}
-                    </span>
+                      <div className="shrink-0 flex items-center justify-center">
+                        {isSelected ? (
+                          <div className="h-5 w-5 rounded-md bg-teal-600 text-white flex items-center justify-center shadow-2xs">
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </div>
+                        ) : (
+                          <div className="h-5 w-5 rounded-md border-2 border-gray-300 bg-white" />
+                        )}
+                      </div>
+
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
+                        {vendor.vendorCode}
+                      </span>
+
+                      <span className="text-sm font-semibold text-gray-900 truncate flex-1 min-w-0">
+                        {vendor.companyName}
+                      </span>
+
+                      <span className="text-xs text-gray-500 shrink-0 items-center gap-2 font-medium max-w-[200px] truncate hidden sm:inline-flex">
+                        {vendor.contactPerson && (
+                          <span className="truncate">{vendor.contactPerson}</span>
+                        )}
+                        {vendor.email && (
+                          <span className="text-gray-400 truncate">({vendor.email})</span>
+                        )}
+                      </span>
+
+                      {typeof vendor.totalCompletes === "number" ? (
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0 border border-slate-200 hidden md:inline-flex">
+                          {vendor.totalCompletes.toLocaleString()} completes
+                        </span>
+                      ) : null}
+
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
+                          statusCfg.badgeClass
+                        )}
+                      >
+                        <span className={cn("h-1.5 w-1.5 rounded-full", statusCfg.dotClass)} />
+                        {statusCfg.label}
+                      </span>
+                    </div>
+                  );
+                })}
+                {filteredVendors.length > visibleLimit && (
+                  <div className="py-2.5 text-center bg-slate-50/70">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((prev) => prev + VENDOR_RENDER_STEP)}
+                      className="text-xs font-bold text-teal-700 hover:text-teal-900 px-3 py-1.5 rounded-lg bg-white border border-gray-200 shadow-2xs transition"
+                    >
+                      Show {Math.min(VENDOR_RENDER_STEP, filteredVendors.length - visibleLimit)}{" "}
+                      more ({(filteredVendors.length - visibleLimit).toLocaleString()} remaining)
+                    </button>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
 

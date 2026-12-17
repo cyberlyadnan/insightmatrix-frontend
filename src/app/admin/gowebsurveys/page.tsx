@@ -115,6 +115,13 @@ export default function GoWebSurveysAdminPage() {
   const [baseUrlInput, setBaseUrlInput] = useState("https://api.gowebsurveys.com");
 
   const [selectedDetails, setSelectedDetails] = useState<GoWebSurveyFullDetails | null>(null);
+  const [importProgress, setImportProgress] = useState<{
+    processed: number;
+    total: number;
+    created: number;
+    updated: number;
+    failed: number;
+  } | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [modalTab, setModalTab] = useState<ModalTab>("qualifications");
   const [registeredInfo, setRegisteredInfo] = useState<GoWebRegisterResponse | null>(null);
@@ -179,11 +186,42 @@ export default function GoWebSurveysAdminPage() {
         surveyAudience: "internal",
         callbackOrigin,
       }),
-    onSuccess: () => {
+    onSuccess: (res, surveyId) => {
       toast.success("GoWebSurveys study imported & entry link registered in PanelSurveys!");
-      queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+      const idStr = String(surveyId);
+      const savedSurvey = (res.survey ?? {}) as {
+        id?: string;
+        _id?: string;
+        surveyStatus?: string;
+        remainingQuota?: number;
+      };
+      const localId = String(savedSurvey.id ?? savedSurvey._id ?? "");
+      queryClient.setQueryData<{
+        surveys: GoWebRemoteSurvey[];
+        countries: Array<{ code: string; name: string }>;
+        requiresValidKey?: boolean;
+      }>(["gowebsurveys", "surveys"], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          surveys: prev.surveys.map((s) =>
+            String(s.surveyID) === idStr
+              ? {
+                  ...s,
+                  isImported: true,
+                  localSurveyId: localId || s.localSurveyId,
+                  localStatus: savedSurvey.surveyStatus ?? "active",
+                  localRemainingQuota:
+                    savedSurvey.remainingQuota ?? s.liveRemainingQuota ?? s.localRemainingQuota,
+                  localExternalSurveyUrl: res.entryUrl || s.localExternalSurveyUrl,
+                }
+              : s
+          ),
+        };
+      });
+      setSelectedSurveyIds((prev) => prev.filter((id) => id !== idStr));
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to import survey"));
@@ -191,25 +229,65 @@ export default function GoWebSurveysAdminPage() {
   });
 
   const importSelectedMutation = useMutation({
-    mutationFn: (surveyIds: string[]) =>
-      goWebSurveysApi.importSelected(surveyIds, {
+    mutationFn: (surveyIds: string[]) => {
+      setImportProgress({
+        processed: 0,
+        total: surveyIds.length,
+        created: 0,
+        updated: 0,
+        failed: 0,
+      });
+      return goWebSurveysApi.importSelected(surveyIds, {
         autoActivate: true,
         syncQualifications: true,
         surveyAudience: "internal",
         callbackOrigin,
-      }),
+        onProgress: (p) => {
+          setImportProgress({
+            processed: p.processed,
+            total: p.total,
+            created: p.created,
+            updated: p.updated,
+            failed: p.failed,
+          });
+        },
+      });
+    },
     onSuccess: (res) => {
+      setImportProgress(null);
       toast.success(
         `Imported selected: ${res.created} created, ${res.updated} updated${
           res.failed ? `, ${res.failed} failed` : ""
         }.`
       );
+      const importedSet = new Set(res.importedIds ?? []);
+      if (importedSet.size > 0) {
+        queryClient.setQueryData<{
+          surveys: GoWebRemoteSurvey[];
+          countries: Array<{ code: string; name: string }>;
+          requiresValidKey?: boolean;
+        }>(["gowebsurveys", "surveys"], (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            surveys: prev.surveys.map((s) =>
+              importedSet.has(String(s.surveyID))
+                ? {
+                    ...s,
+                    isImported: true,
+                    localStatus: s.localStatus ?? "active",
+                  }
+                : s
+            ),
+          };
+        });
+      }
       setSelectedSurveyIds([]);
-      queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
+      setImportProgress(null);
       toast.error(getErrorMessage(err, "Failed to import selected surveys"));
     },
   });
@@ -222,9 +300,29 @@ export default function GoWebSurveysAdminPage() {
       } else {
         toast.info(`Survey #${surveyId} was already removed.`);
       }
-      queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+      const idStr = String(surveyId);
+      queryClient.setQueryData<{
+        surveys: GoWebRemoteSurvey[];
+        countries: Array<{ code: string; name: string }>;
+        requiresValidKey?: boolean;
+      }>(["gowebsurveys", "surveys"], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          surveys: prev.surveys.map((s) =>
+            String(s.surveyID) === idStr
+              ? {
+                  ...s,
+                  isImported: false,
+                  localSurveyId: undefined,
+                  localStatus: undefined,
+                }
+              : s
+          ),
+        };
+      });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to remove imported survey"));
@@ -281,9 +379,8 @@ export default function GoWebSurveysAdminPage() {
         );
       }
       queryClient.invalidateQueries({ queryKey: ["gowebsurveys"] });
-      queryClient.invalidateQueries({ queryKey: ["panel-surveys"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
-      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"] });
+      queryClient.invalidateQueries({ queryKey: ["panel-surveys"], refetchType: "active" });
+      queryClient.invalidateQueries({ queryKey: ["vendor-allocations"], refetchType: "active" });
     },
     onError: (err: unknown) => {
       toast.error(getErrorMessage(err, "Failed to sync active GoWeb statuses"));
@@ -385,8 +482,9 @@ export default function GoWebSurveysAdminPage() {
     [paginatedSurveys]
   );
 
+  const selectedSurveyIdSet = useMemo(() => new Set(selectedSurveyIds), [selectedSurveyIds]);
   const allUnimportedOnPageSelected =
-    unimportedPageIds.length > 0 && unimportedPageIds.every((id) => selectedSurveyIds.includes(id));
+    unimportedPageIds.length > 0 && unimportedPageIds.every((id) => selectedSurveyIdSet.has(id));
 
   const toggleSelectSurvey = (surveyId: string) => {
     setSelectedSurveyIds((prev) =>
@@ -523,9 +621,11 @@ export default function GoWebSurveysAdminPage() {
                 <Download className="w-3.5 h-3.5" />
               )}
               <span>
-                {selectedSurveyIds.length > 0
-                  ? `Import Selected (${selectedSurveyIds.length})`
-                  : "Select Surveys to Import"}
+                {importSelectedMutation.isPending && importProgress
+                  ? `Importing ${importProgress.processed} / ${importProgress.total}…`
+                  : selectedSurveyIds.length > 0
+                    ? `Import Selected (${selectedSurveyIds.length})`
+                    : "Select Surveys to Import"}
               </span>
             </button>
           </div>
@@ -802,6 +902,36 @@ export default function GoWebSurveysAdminPage() {
 
       {/* 4. Main White Card Container */}
       <div className="rounded-[2rem] border border-gray-100 bg-white p-5 md:p-6 shadow-sm">
+        {importProgress && (
+          <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-blue-900 inline-flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                Importing selected GoWebSurveys ({importProgress.processed} / {importProgress.total}
+                )
+              </span>
+              <span className="font-mono font-semibold text-blue-700">
+                {importProgress.created} created · {importProgress.updated} updated
+                {importProgress.failed > 0 ? ` · ${importProgress.failed} failed` : ""}
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300"
+                style={{
+                  width: `${
+                    importProgress.total > 0
+                      ? Math.min(
+                          100,
+                          Math.round((importProgress.processed / importProgress.total) * 100)
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="relative flex-1 min-w-[220px] max-w-md">
@@ -971,7 +1101,7 @@ export default function GoWebSurveysAdminPage() {
                         type="checkbox"
                         aria-label={`Select GoWebSurveys #${survey.surveyID}`}
                         disabled={Boolean(survey.isImported)}
-                        checked={selectedSurveyIds.includes(String(survey.surveyID))}
+                        checked={selectedSurveyIdSet.has(String(survey.surveyID))}
                         onChange={() => toggleSelectSurvey(String(survey.surveyID))}
                         className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-30"
                       />

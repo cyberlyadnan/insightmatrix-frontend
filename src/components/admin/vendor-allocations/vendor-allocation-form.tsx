@@ -129,14 +129,19 @@ export function VendorAllocationForm({
     [vendors]
   );
 
+  const selectedSurveyIdSet = useMemo(
+    () => new Set(values.panelSurveyIds),
+    [values.panelSurveyIds]
+  );
   const selectedSurveys = useMemo(
-    () => surveys.filter((s) => values.panelSurveyIds.includes(s.id)),
-    [surveys, values.panelSurveyIds]
+    () => surveys.filter((s) => selectedSurveyIdSet.has(s.id)),
+    [surveys, selectedSurveyIdSet]
   );
 
+  const selectedVendorIdSet = useMemo(() => new Set(values.vendorIds), [values.vendorIds]);
   const selectedVendors = useMemo(
-    () => vendors.filter((v) => values.vendorIds.includes(v.id)),
-    [vendors, values.vendorIds]
+    () => vendors.filter((v) => selectedVendorIdSet.has(v.id)),
+    [vendors, selectedVendorIdSet]
   );
 
   const maxRemainingQuota = useMemo(() => {

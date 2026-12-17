@@ -196,6 +196,7 @@ export async function listPanelSurveys(
     country?: string;
     surveyStatus?: PanelSurveyStatus | "";
     surveyAudience?: PanelSurveyAudience | "";
+    summary?: boolean;
     sortBy?: string;
     sortOrder?: "asc" | "desc";
   },
@@ -227,7 +228,10 @@ export async function listAllPanelSurveys(
   params?: Omit<Parameters<typeof listPanelSurveys>[0], "page" | "pageSize">
 ) {
   const { fetchAllPages } = await import("@/lib/fetch-all-pages");
-  return fetchAllPages((page, pageSize) => listPanelSurveys({ ...params, page, pageSize }), 2000);
+  return fetchAllPages(
+    (page, pageSize) => listPanelSurveys({ summary: true, ...params, page, pageSize }),
+    2000
+  );
 }
 
 export async function getPanelSurveyAnalytics(id: string): Promise<PanelSurveyAnalytics> {

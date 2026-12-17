@@ -188,6 +188,14 @@ export const goWebSurveysApi = {
       defaultStatus?: string;
       surveyAudience?: string;
       callbackOrigin?: string;
+      onProgress?: (progress: {
+        processed: number;
+        total: number;
+        created: number;
+        updated: number;
+        failed: number;
+        importedIds: string[];
+      }) => void;
     }
   ): Promise<{
     totalRemote: number;
@@ -195,44 +203,84 @@ export const goWebSurveysApi = {
     updated: number;
     failed: number;
     errors: string[];
+    importedIds: string[];
   }> {
-    // Chunk into small batches so every HTTP call completes well under Next.js's ~30s proxy timeout.
-    const CHUNK_SIZE = 4;
+    const CHUNK_SIZE = 6;
+    const CONCURRENCY = 2;
+    const chunks: Array<Array<string | number>> = [];
+    for (let i = 0; i < surveyIds.length; i += CHUNK_SIZE) {
+      chunks.push(surveyIds.slice(i, i + CHUNK_SIZE));
+    }
+
+    const { onProgress, ...payloadOptions } = options ?? {};
     let totalRemote = 0;
     let created = 0;
     let updated = 0;
     let failed = 0;
+    let processed = 0;
     const errors: string[] = [];
+    const importedIds: string[] = [];
 
-    for (let i = 0; i < surveyIds.length; i += CHUNK_SIZE) {
-      const chunk = surveyIds.slice(i, i + CHUNK_SIZE);
-      const res = await apiClient.post<{
-        data: {
-          totalRemote: number;
-          created: number;
-          updated: number;
-          failed: number;
-          errors: string[];
-        };
-      }>(
-        "/gowebsurveys/import-selected",
-        {
-          surveyIds: chunk,
-          surveyAudience: "internal",
-          syncQualifications: true,
-          ...options,
-        },
-        { timeout: 120_000 }
-      );
-      const d = res.data.data;
-      totalRemote += d?.totalRemote ?? 0;
-      created += d?.created ?? 0;
-      updated += d?.updated ?? 0;
-      failed += d?.failed ?? 0;
-      if (d?.errors?.length) errors.push(...d.errors);
-    }
+    let cursor = 0;
+    const workers = Array.from(
+      { length: Math.min(CONCURRENCY, Math.max(1, chunks.length)) },
+      async () => {
+        while (cursor < chunks.length) {
+          const chunk = chunks[cursor++];
+          const res = await apiClient.post<{
+            data: {
+              totalRemote: number;
+              created: number;
+              updated: number;
+              failed: number;
+              errors: string[];
+            };
+          }>(
+            "/gowebsurveys/import-selected",
+            {
+              surveyIds: chunk,
+              surveyAudience: "internal",
+              syncQualifications: true,
+              ...payloadOptions,
+            },
+            { timeout: 120_000 }
+          );
+          const d = res.data.data;
+          totalRemote += d?.totalRemote ?? 0;
+          created += d?.created ?? 0;
+          updated += d?.updated ?? 0;
+          failed += d?.failed ?? 0;
+          processed += chunk.length;
+          if (d?.errors?.length) {
+            errors.push(...d.errors);
+          }
+          const errorIdSet = new Set(
+            (d?.errors ?? []).map((msg) => {
+              const m = msg.match(/Survey\s+([^\s:]+)/i);
+              return m ? m[1] : "";
+            })
+          );
+          for (const id of chunk) {
+            const idStr = String(id);
+            if (!errorIdSet.has(idStr)) {
+              importedIds.push(idStr);
+            }
+          }
+          onProgress?.({
+            processed: Math.min(processed, surveyIds.length),
+            total: surveyIds.length,
+            created,
+            updated,
+            failed,
+            importedIds: [...importedIds],
+          });
+        }
+      }
+    );
 
-    return { totalRemote, created, updated, failed, errors };
+    await Promise.all(workers);
+
+    return { totalRemote, created, updated, failed, errors, importedIds };
   },
 
   async removeImportedSurvey(

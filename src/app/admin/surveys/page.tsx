@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -142,6 +142,164 @@ function AudienceBadge({ audience }: { audience?: PanelSurveyAudience }) {
   );
 }
 
+const SurveyTableRow = memo(function SurveyTableRow({
+  row,
+  isSelected,
+  isCopied,
+  isStatusBusy,
+  onToggleSelect,
+  onCopyLink,
+  onStatusChange,
+  onRequestDelete,
+}: {
+  row: PanelSurvey;
+  isSelected: boolean;
+  isCopied: boolean;
+  isStatusBusy: boolean;
+  onToggleSelect: (id: string) => void;
+  onCopyLink: (row: PanelSurvey) => void;
+  onStatusChange: (id: string, next: "paused" | "active") => void;
+  onRequestDelete: (row: PanelSurvey) => void;
+}) {
+  return (
+    <tr className="hover:bg-blue-50/40 transition-colors">
+      <td className="py-1.5 px-3 text-center align-middle">
+        <input
+          type="checkbox"
+          aria-label={`Select survey ${row.surveyName}`}
+          checked={isSelected}
+          onChange={() => onToggleSelect(row.id)}
+          className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
+        />
+      </td>
+      <td className="py-1.5 px-3 max-w-[220px]">
+        <div className="flex items-center gap-1.5">
+          <Link
+            href={ROUTES.admin.survey(row.id)}
+            className="font-bold text-blue-600 hover:text-blue-700 hover:underline truncate text-xs"
+            title={row.surveyName}
+          >
+            {row.surveyName}
+          </Link>
+          <span className="text-[10px] font-mono text-slate-400 shrink-0">({row.surveyCode})</span>
+        </div>
+      </td>
+      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
+        {row.targetCountries && row.targetCountries.length > 0 ? (
+          <div
+            className="flex flex-wrap items-center gap-1 max-w-[180px]"
+            title={row.targetCountries.map((c) => `${formatCountryName(c)} (${c})`).join(", ")}
+          >
+            {row.targetCountries.slice(0, 2).map((code) => (
+              <span
+                key={code}
+                className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-bold text-blue-900"
+              >
+                <Globe className="h-2.5 w-2.5 text-blue-600 shrink-0" />
+                <span>{formatCountryName(code)}</span>
+                <span className="font-mono text-[9px] text-blue-600">({code.toUpperCase()})</span>
+              </span>
+            ))}
+            {row.targetCountries.length > 2 && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                +{row.targetCountries.length - 2}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+            <Globe className="h-2.5 w-2.5 text-amber-600" />
+            Not Set
+          </span>
+        )}
+      </td>
+      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
+        <AudienceBadge audience={row.surveyAudience} />
+      </td>
+      <td className="py-1.5 px-2.5 font-mono text-xs tabular-nums text-slate-900 font-semibold whitespace-nowrap align-middle">
+        {formatNumber(row.liveCompletes ?? 0)}
+      </td>
+      <td className="py-1.5 px-2.5 font-mono text-xs text-slate-900 tabular-nums font-bold whitespace-nowrap align-middle">
+        {formatNumber(row.remainingQuota ?? 0)}
+      </td>
+      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
+        <StatusBadge status={row.surveyStatus} />
+      </td>
+      <td className="py-1.5 px-2.5 text-slate-600 whitespace-nowrap text-xs align-middle">
+        {row.createdAt ? format(new Date(row.createdAt), "MMM d, yyyy") : "—"}
+      </td>
+      <td className="py-1.5 px-3 text-right align-middle whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1 flex-nowrap whitespace-nowrap shrink-0">
+          <Link
+            href={ROUTES.admin.survey(row.id)}
+            className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-sm shrink-0 transition-colors"
+            title="Open Survey"
+          >
+            <span>Open</span>
+            <Eye className="w-3 h-3" aria-hidden />
+          </Link>
+          <Link
+            href={ROUTES.admin.surveyAnalytics(row.id)}
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0 transition-colors"
+            title="Analytics"
+          >
+            <BarChart3 className="w-3.5 h-3.5" aria-hidden />
+          </Link>
+          <Link
+            href={ROUTES.admin.surveyEdit(row.id)}
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0 transition-colors"
+            title="Edit"
+          >
+            <Pencil className="w-3.5 h-3.5" aria-hidden />
+          </Link>
+          <button
+            type="button"
+            title="Copy share link"
+            aria-label="Copy share link"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0 transition-colors"
+            onClick={() => onCopyLink(row)}
+          >
+            {isCopied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden />
+            ) : (
+              <Copy className="w-3.5 h-3.5" aria-hidden />
+            )}
+          </button>
+          {row.surveyStatus === "active" ? (
+            <button
+              type="button"
+              title="Pause"
+              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 shrink-0 transition-colors"
+              onClick={() => onStatusChange(row.id, "paused")}
+              disabled={isStatusBusy}
+            >
+              <Pause className="w-3.5 h-3.5" />
+            </button>
+          ) : row.surveyStatus === "paused" ? (
+            <button
+              type="button"
+              title="Resume"
+              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 shrink-0 transition-colors"
+              onClick={() => onStatusChange(row.id, "active")}
+              disabled={isStatusBusy}
+            >
+              <Play className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
+            onClick={() => onRequestDelete(row)}
+            title="Delete"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 export default function AdminPanelSurveysPage() {
   const qc = useQueryClient();
   const [filterOpen, setFilterOpen] = useState(true);
@@ -161,7 +319,7 @@ export default function AdminPanelSurveysPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [copiedSurveyId, setCopiedSurveyId] = useState<string | null>(null);
 
-  const copySurveyLink = async (row: PanelSurvey) => {
+  const copySurveyLink = useCallback(async (row: PanelSurvey) => {
     const link =
       row.panelShareLinkExample ??
       buildPanelSurveyShareLinkExample(row.id, row.participantQueryParam ?? "toid");
@@ -173,7 +331,7 @@ export default function AdminPanelSurveysPage() {
     } catch {
       toast.error("Could not copy link");
     }
-  };
+  }, []);
 
   const { data: providersData } = useQuery({
     queryKey: [...queryKeys.surveyCompanies.all, "all-filter"],
@@ -244,9 +402,9 @@ export default function AdminPanelSurveysPage() {
   const pageIds = items.map((row) => row.id);
   const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIdSet.has(id));
 
-  const toggleSelectRow = (id: string) => {
+  const toggleSelectRow = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  }, []);
 
   const toggleSelectPage = () => {
     if (allOnPageSelected) {
@@ -710,151 +868,17 @@ export default function AdminPanelSurveysPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((row) => (
-                    <tr key={row.id} className="hover:bg-blue-50/40 transition-colors">
-                      <td className="py-1.5 px-3 text-center align-middle">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select survey ${row.surveyName}`}
-                          checked={selectedIdSet.has(row.id)}
-                          onChange={() => toggleSelectRow(row.id)}
-                          className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600 cursor-pointer"
-                        />
-                      </td>
-                      <td className="py-1.5 px-3 max-w-[220px]">
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            href={ROUTES.admin.survey(row.id)}
-                            className="font-bold text-blue-600 hover:text-blue-700 hover:underline truncate text-xs"
-                            title={row.surveyName}
-                          >
-                            {row.surveyName}
-                          </Link>
-                          <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                            ({row.surveyCode})
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
-                        {row.targetCountries && row.targetCountries.length > 0 ? (
-                          <div
-                            className="flex flex-wrap items-center gap-1 max-w-[180px]"
-                            title={row.targetCountries
-                              .map((c) => `${formatCountryName(c)} (${c})`)
-                              .join(", ")}
-                          >
-                            {row.targetCountries.slice(0, 2).map((code) => (
-                              <span
-                                key={code}
-                                className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-bold text-blue-900"
-                              >
-                                <Globe className="h-2.5 w-2.5 text-blue-600 shrink-0" />
-                                <span>{formatCountryName(code)}</span>
-                                <span className="font-mono text-[9px] text-blue-600">
-                                  ({code.toUpperCase()})
-                                </span>
-                              </span>
-                            ))}
-                            {row.targetCountries.length > 2 && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                                +{row.targetCountries.length - 2}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                            <Globe className="h-2.5 w-2.5 text-amber-600" />
-                            Not Set
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
-                        <AudienceBadge audience={row.surveyAudience} />
-                      </td>
-                      <td className="py-1.5 px-2.5 font-mono text-xs tabular-nums text-slate-900 font-semibold whitespace-nowrap align-middle">
-                        {formatNumber(row.liveCompletes ?? 0)}
-                      </td>
-                      <td className="py-1.5 px-2.5 font-mono text-xs text-slate-900 tabular-nums font-bold whitespace-nowrap align-middle">
-                        {formatNumber(row.remainingQuota ?? 0)}
-                      </td>
-                      <td className="py-1.5 px-2.5 whitespace-nowrap align-middle">
-                        <StatusBadge status={row.surveyStatus} />
-                      </td>
-                      <td className="py-1.5 px-2.5 text-slate-600 whitespace-nowrap text-xs align-middle">
-                        {row.createdAt ? format(new Date(row.createdAt), "MMM d, yyyy") : "—"}
-                      </td>
-                      <td className="py-1.5 px-3 text-right align-middle whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1 flex-nowrap whitespace-nowrap shrink-0">
-                          <Link
-                            href={ROUTES.admin.survey(row.id)}
-                            className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 shadow-sm shrink-0 transition-colors"
-                            title="Open Survey"
-                          >
-                            <span>Open</span>
-                            <Eye className="w-3 h-3" aria-hidden />
-                          </Link>
-                          <Link
-                            href={ROUTES.admin.surveyAnalytics(row.id)}
-                            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0 transition-colors"
-                            title="Analytics"
-                          >
-                            <BarChart3 className="w-3.5 h-3.5" aria-hidden />
-                          </Link>
-                          <Link
-                            href={ROUTES.admin.surveyEdit(row.id)}
-                            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0 transition-colors"
-                            title="Edit"
-                          >
-                            <Pencil className="w-3.5 h-3.5" aria-hidden />
-                          </Link>
-                          <button
-                            type="button"
-                            title="Copy share link"
-                            aria-label="Copy share link"
-                            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0 transition-colors"
-                            onClick={() => copySurveyLink(row)}
-                          >
-                            {copiedSurveyId === row.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" aria-hidden />
-                            )}
-                          </button>
-                          {row.surveyStatus === "active" ? (
-                            <button
-                              type="button"
-                              title="Pause"
-                              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 shrink-0 transition-colors"
-                              onClick={() =>
-                                pauseResumeMutation.mutate({ id: row.id, next: "paused" })
-                              }
-                              disabled={pauseResumeMutation.isPending}
-                            >
-                              <Pause className="w-3.5 h-3.5" />
-                            </button>
-                          ) : row.surveyStatus === "paused" ? (
-                            <button
-                              type="button"
-                              title="Resume"
-                              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 shrink-0 transition-colors"
-                              onClick={() =>
-                                pauseResumeMutation.mutate({ id: row.id, next: "active" })
-                              }
-                              disabled={pauseResumeMutation.isPending}
-                            >
-                              <Play className="w-3.5 h-3.5" />
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
-                            onClick={() => setDeleteTarget(row)}
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                    <SurveyTableRow
+                      key={row.id}
+                      row={row}
+                      isSelected={selectedIdSet.has(row.id)}
+                      isCopied={copiedSurveyId === row.id}
+                      isStatusBusy={pauseResumeMutation.isPending}
+                      onToggleSelect={toggleSelectRow}
+                      onCopyLink={copySurveyLink}
+                      onStatusChange={(id, next) => pauseResumeMutation.mutate({ id, next })}
+                      onRequestDelete={setDeleteTarget}
+                    />
                   ))}
                 </tbody>
               </table>

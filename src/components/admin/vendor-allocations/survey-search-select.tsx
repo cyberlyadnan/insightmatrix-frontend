@@ -74,6 +74,9 @@ const STATUS_CONFIG: Record<string, { label: string; badgeClass: string; dotClas
   },
 };
 
+const INITIAL_RENDER_LIMIT = 100;
+const RENDER_STEP = 100;
+
 export function SurveySearchSelect({
   values,
   onChange,
@@ -88,12 +91,14 @@ export function SurveySearchSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_RENDER_LIMIT);
   const [internalSourceFilter, setInternalSourceFilter] = useState<SurveySourceFilter>("all");
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const sourceFilter = controlledSourceFilter ?? internalSourceFilter;
   const setSourceFilter = (next: SurveySourceFilter) => {
+    setVisibleLimit(INITIAL_RENDER_LIMIT);
     if (onSourceFilterChange) {
       onSourceFilterChange(next);
     } else {
@@ -101,15 +106,17 @@ export function SurveySearchSelect({
     }
   };
 
+  const selectedIdSet = useMemo(() => new Set(values), [values]);
   const selectedSurveys = useMemo(
-    () => surveys.filter((s) => values.includes(s.id)),
-    [surveys, values]
+    () => surveys.filter((s) => selectedIdSet.has(s.id)),
+    [surveys, selectedIdSet]
   );
 
   const handleClose = () => {
     setOpen(false);
     setSearch("");
     setStatusFilter("all");
+    setVisibleLimit(INITIAL_RENDER_LIMIT);
   };
 
   const handleToggle = () => {
@@ -204,25 +211,27 @@ export function SurveySearchSelect({
 
   // Toggle selection for a survey
   const handleToggleSurvey = (survey: SurveyItem) => {
-    if (values.includes(survey.id)) {
-      const next = values.filter((id) => id !== survey.id);
-      const nextSurveys = surveys.filter((s) => next.includes(s.id));
-      onChange(next, nextSurveys);
+    const nextSet = new Set(values);
+    if (nextSet.has(survey.id)) {
+      nextSet.delete(survey.id);
     } else {
-      const next = [...values, survey.id];
-      const nextSurveys = surveys.filter((s) => next.includes(s.id));
-      onChange(next, nextSurveys);
+      nextSet.add(survey.id);
     }
+    onChange(
+      Array.from(nextSet),
+      surveys.filter((s) => nextSet.has(s.id))
+    );
   };
 
   // Select all filtered surveys
   const handleSelectAllFiltered = () => {
-    const filteredIds = filteredSurveys.map((s) => s.id);
-    const set = new Set([...values, ...filteredIds]);
-    const next = Array.from(set);
+    const nextSet = new Set(values);
+    for (const s of filteredSurveys) {
+      nextSet.add(s.id);
+    }
     onChange(
-      next,
-      surveys.filter((s) => next.includes(s.id))
+      Array.from(nextSet),
+      surveys.filter((s) => nextSet.has(s.id))
     );
   };
 
@@ -502,113 +511,128 @@ export function SurveySearchSelect({
                 )}
               </div>
             ) : (
-              filteredSurveys.map((survey) => {
-                const isSelected = values.includes(survey.id);
-                const statusCfg =
-                  STATUS_CONFIG[survey.surveyStatus || "draft"] || STATUS_CONFIG.draft;
-                const remQuota = survey.remainingQuota ?? 0;
-                const totQuota = survey.totalQuota ?? 0;
+              <>
+                {filteredSurveys.slice(0, visibleLimit).map((survey) => {
+                  const isSelected = selectedIdSet.has(survey.id);
+                  const statusCfg =
+                    STATUS_CONFIG[survey.surveyStatus || "draft"] || STATUS_CONFIG.draft;
+                  const remQuota = survey.remainingQuota ?? 0;
+                  const totQuota = survey.totalQuota ?? 0;
 
-                return (
-                  <div
-                    key={survey.id}
-                    onClick={() => handleToggleSurvey(survey)}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all my-0.5",
-                      isSelected
-                        ? "bg-indigo-50/70 border border-indigo-200/80 text-gray-900"
-                        : "hover:bg-gray-50/90 border border-transparent text-gray-700"
-                    )}
-                  >
-                    {/* Checkbox */}
-                    <div className="shrink-0 flex items-center justify-center">
-                      {isSelected ? (
-                        <div className="h-5 w-5 rounded-md bg-brand-primary text-white flex items-center justify-center shadow-2xs">
-                          <Check className="h-3.5 w-3.5 stroke-[3]" />
-                        </div>
+                  return (
+                    <div
+                      key={survey.id}
+                      onClick={() => handleToggleSurvey(survey)}
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all my-0.5",
+                        isSelected
+                          ? "bg-indigo-50/70 border border-indigo-200/80 text-gray-900"
+                          : "hover:bg-gray-50/90 border border-transparent text-gray-700"
+                      )}
+                    >
+                      {/* Checkbox */}
+                      <div className="shrink-0 flex items-center justify-center">
+                        {isSelected ? (
+                          <div className="h-5 w-5 rounded-md bg-brand-primary text-white flex items-center justify-center shadow-2xs">
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </div>
+                        ) : (
+                          <div className="h-5 w-5 rounded-md border-2 border-gray-300 bg-white" />
+                        )}
+                      </div>
+
+                      {/* Survey Code Monospace Badge */}
+                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-800 border border-gray-200/90 shrink-0">
+                        {survey.surveyCode}
+                      </span>
+
+                      {/* Survey Name (Takes available width, single line) */}
+                      <span className="text-sm font-semibold text-gray-900 truncate flex-1 min-w-0">
+                        {survey.surveyName}
+                      </span>
+
+                      {/* Country Badge (Important) */}
+                      {survey.targetCountries && survey.targetCountries.length > 0 ? (
+                        <span
+                          className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 max-w-[140px] truncate"
+                          title={survey.targetCountries
+                            .map((c) => `${formatCountryName(c)} (${c})`)
+                            .join(", ")}
+                        >
+                          <Globe className="h-3 w-3 text-blue-600 shrink-0" />
+                          <span className="truncate">
+                            {formatCountryName(survey.targetCountries[0])}
+                            {survey.targetCountries.length > 1
+                              ? ` +${survey.targetCountries.length - 1}`
+                              : ""}
+                          </span>
+                        </span>
                       ) : (
-                        <div className="h-5 w-5 rounded-md border-2 border-gray-300 bg-white" />
+                        <span className="text-[10px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                          <Globe className="h-3 w-3 text-amber-600 shrink-0" />
+                          <span>Global</span>
+                        </span>
                       )}
-                    </div>
 
-                    {/* Survey Code Monospace Badge */}
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-800 border border-gray-200/90 shrink-0">
-                      {survey.surveyCode}
-                    </span>
+                      {/* Provider Name */}
+                      {isSurveySherpaSurvey(survey) ? (
+                        <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <Sparkles className="h-3 w-3 text-indigo-500 shrink-0" />
+                          <span>SurveySherpa</span>
+                        </span>
+                      ) : isGoWebSurvey(survey) ? (
+                        <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                          <Globe className="h-3 w-3 text-blue-500 shrink-0" />
+                          <span>GoWebSurveys</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-500 shrink-0 inline-flex items-center gap-1 font-medium max-w-[140px] truncate">
+                          <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                          <span className="truncate">
+                            {survey.provider?.companyName || "Internal"}
+                          </span>
+                        </span>
+                      )}
 
-                    {/* Survey Name (Takes available width, single line) */}
-                    <span className="text-sm font-semibold text-gray-900 truncate flex-1 min-w-0">
-                      {survey.surveyName}
-                    </span>
-
-                    {/* Country Badge (Important) */}
-                    {survey.targetCountries && survey.targetCountries.length > 0 ? (
+                      {/* Remaining Quota Pill */}
                       <span
-                        className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 max-w-[140px] truncate"
-                        title={survey.targetCountries
-                          .map((c) => `${formatCountryName(c)} (${c})`)
-                          .join(", ")}
+                        className={cn(
+                          "text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 border",
+                          remQuota <= 0
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        )}
                       >
-                        <Globe className="h-3 w-3 text-blue-600 shrink-0" />
-                        <span className="truncate">
-                          {formatCountryName(survey.targetCountries[0])}
-                          {survey.targetCountries.length > 1
-                            ? ` +${survey.targetCountries.length - 1}`
-                            : ""}
-                        </span>
+                        {remQuota} rem{totQuota > 0 ? ` / ${totQuota}` : ""}
                       </span>
-                    ) : (
-                      <span className="text-[10px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                        <Globe className="h-3 w-3 text-amber-600 shrink-0" />
-                        <span>Global</span>
-                      </span>
-                    )}
 
-                    {/* Provider Name */}
-                    {isSurveySherpaSurvey(survey) ? (
-                      <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        <Sparkles className="h-3 w-3 text-indigo-500 shrink-0" />
-                        <span>SurveySherpa</span>
+                      {/* Status Badge */}
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
+                          statusCfg.badgeClass
+                        )}
+                      >
+                        <span className={cn("h-1.5 w-1.5 rounded-full", statusCfg.dotClass)} />
+                        {statusCfg.label}
                       </span>
-                    ) : isGoWebSurvey(survey) ? (
-                      <span className="text-[11px] shrink-0 inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                        <Globe className="h-3 w-3 text-blue-500 shrink-0" />
-                        <span>GoWebSurveys</span>
-                      </span>
-                    ) : (
-                      <span className="text-xs text-gray-500 shrink-0 inline-flex items-center gap-1 font-medium max-w-[140px] truncate">
-                        <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-                        <span className="truncate">
-                          {survey.provider?.companyName || "Internal"}
-                        </span>
-                      </span>
-                    )}
-
-                    {/* Remaining Quota Pill */}
-                    <span
-                      className={cn(
-                        "text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 border",
-                        remQuota <= 0
-                          ? "bg-rose-50 text-rose-700 border-rose-200"
-                          : "bg-slate-100 text-slate-700 border-slate-200"
-                      )}
+                    </div>
+                  );
+                })}
+                {filteredSurveys.length > visibleLimit && (
+                  <div className="py-2.5 text-center bg-slate-50/70">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((prev) => prev + RENDER_STEP)}
+                      className="text-xs font-bold text-brand-primary hover:text-brand-hover px-3 py-1.5 rounded-lg bg-white border border-gray-200 shadow-2xs transition"
                     >
-                      {remQuota} rem{totQuota > 0 ? ` / ${totQuota}` : ""}
-                    </span>
-
-                    {/* Status Badge */}
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
-                        statusCfg.badgeClass
-                      )}
-                    >
-                      <span className={cn("h-1.5 w-1.5 rounded-full", statusCfg.dotClass)} />
-                      {statusCfg.label}
-                    </span>
+                      Show {Math.min(RENDER_STEP, filteredSurveys.length - visibleLimit)} more (
+                      {(filteredSurveys.length - visibleLimit).toLocaleString()} remaining — type to
+                      filter)
+                    </button>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
 

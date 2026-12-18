@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-white">
-      {/* 1. HERO + SERVICE PATHWAYS */}
+      {/* 1. HERO + SCROLL-ZOOM VIDEO + SERVICE PATHWAYS */}
       <Hero />
 
       {/* 2. WHY INSIGHTMATRIX */}

@@ -70,6 +70,14 @@ export const ROUTES = {
   /** Partner redirect targets — each records a different outcome via POST to the API */
   surveyCallback: (outcome: "complete" | "quota-full" | "terminate" | "quality") =>
     `/survey/callback/${outcome}`,
+  /** Public marketing & enquiry pages */
+  services: "/services",
+  industries: "/industries",
+  globalCoverage: "/global-coverage",
+  about: "/about",
+  contact: "/contact",
+  requestFeasibility: "/request-feasibility",
+  research: "/research",
   /** Public legal & resources */
   terms: "/terms",
   privacy: "/privacy",

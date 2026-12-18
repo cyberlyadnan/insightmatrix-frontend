@@ -1,150 +1,96 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
 import {
+  Database,
   BarChart3,
   MessageSquareQuote,
-  Building2,
-  Users,
-  Stethoscope,
-  Globe,
   Code2,
-  PhoneCall,
-  Database,
   ArrowRight,
   Sparkles,
-  Layers,
-  HeartPulse,
-  Laptop,
-  Landmark,
-  ShoppingBag,
-  Zap,
+  CheckCircle2,
 } from "lucide-react";
-
 import { HOME_PAGE_DATA } from "@/constants/site-content";
-import { listPublicServices } from "@/services/services-cms/services-cms-api";
-import { queryKeys } from "@/services/queries/queryKeys";
 
-const iconMap: Record<string, typeof Layers> = {
-  Database,
-  Building2,
-  Users,
-  Stethoscope,
-  Code2,
-  PhoneCall,
-  Layers,
-  BarChart3,
-  Globe,
-  Zap,
-  HeartPulse,
-  Laptop,
-  Landmark,
-  ShoppingBag,
-  MessageSquareQuote,
-  Sparkles,
-  "online-data-collection": Database,
-  "b2b-market-research": Building2,
-  "b2c-market-research": Users,
-  "healthcare-market-research": Stethoscope,
-  "qualitative-market-research": MessageSquareQuote,
-  "survey-programming": Code2,
-  "cati-services": PhoneCall,
-  "data-processing": Layers,
-  "online-panel-solutions": Users,
-  "respondent-recruitment": Users,
-  "quantitative-market-research": BarChart3,
-  "translation-localization": Globe,
-  "brand-tracking": Zap,
-};
+const CATEGORY_ICONS = [Database, BarChart3, MessageSquareQuote, Code2];
 
 export default function OurServicesSection() {
-  const { services: fallbackData } = HOME_PAGE_DATA;
-
-  const { data: remoteData } = useQuery({
-    queryKey: queryKeys.servicesCms.publicList({ pageSize: 12 }),
-    queryFn: () => listPublicServices({ pageSize: 12 }),
-    staleTime: 60 * 1000,
-  });
-
-  const displayServices = useMemo(() => {
-    if (remoteData?.items && remoteData.items.length > 0) {
-      // Pick up to 9 featured or first 9
-      const featured = remoteData.items.filter((s) => s.featured);
-      const list = featured.length >= 6 ? featured : remoteData.items;
-      return list.slice(0, 9).map((s) => ({
-        title: s.service_name,
-        slug: s.slug,
-        description:
-          s.hero?.subtitle || s.seo?.meta_description || "Comprehensive global research solution.",
-        icon: s.icon,
-      }));
-    }
-    return fallbackData.items.map((i) => ({
-      title: i.title,
-      slug: i.slug,
-      description: i.description,
-      icon: "Layers",
-    }));
-  }, [remoteData, fallbackData]);
+  const { services } = HOME_PAGE_DATA;
 
   return (
-    <section className="py-28 bg-white relative overflow-hidden">
-      {/* Soft Ambient Background Radiance */}
+    <section className="py-24 bg-white relative overflow-hidden border-t border-slate-100">
       <div className="absolute top-1/3 right-0 w-[500px] h-[500px] bg-brand-primary/5 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="max-w-3xl mx-auto text-center mb-20">
+        <div className="max-w-3xl mx-auto text-center mb-16">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-xs font-black uppercase tracking-widest mb-5">
             <Sparkles className="w-3.5 h-3.5 text-brand-primary" />
-            <span>End-to-End Capabilities</span>
+            <span>Our Services</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 tracking-tight mb-6">
-            {fallbackData.heading}
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 tracking-tight mb-6 leading-tight">
+            {services.heading}
           </h2>
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-medium">
-            {fallbackData.sub}
+            {services.sub}
           </p>
         </div>
 
-        {/* 9 Services Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {displayServices.map((item, idx) => {
-            const Icon = iconMap[item.icon] || iconMap[item.slug] || Layers;
+        {/* 4 Service Category Pillars */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {services.categories.map((cat, idx) => {
+            const Icon = CATEGORY_ICONS[idx % CATEGORY_ICONS.length];
             return (
-              <Link
-                key={item.slug || idx}
-                href={`/services/${item.slug}`}
-                className="group relative bg-white border border-slate-100 rounded-[2rem] p-8 sm:p-9 transition-all duration-300 hover:shadow-2xl hover:shadow-brand-primary/10 hover:border-brand-primary/30 flex flex-col justify-between hover:-translate-y-1.5"
+              <div
+                key={cat.id}
+                id={cat.id}
+                className="group bg-white border border-slate-100 rounded-[2rem] p-8 sm:p-9 shadow-sm hover:shadow-2xl hover:shadow-brand-primary/10 hover:border-brand-primary/30 transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
-                  <div className="w-14 h-14 rounded-2xl bg-brand-subtle text-brand-primary flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-brand-primary group-hover:text-white transition-all duration-300 shadow-sm border border-brand-light/30">
-                    <Icon className="w-7 h-7" />
+                  <div className="flex items-start justify-between gap-4 mb-5">
+                    <div className="w-14 h-14 rounded-2xl bg-brand-subtle text-brand-primary flex items-center justify-center shrink-0 group-hover:bg-brand-primary group-hover:text-white transition-all duration-300 shadow-sm border border-brand-light/30">
+                      <Icon className="w-7 h-7" />
+                    </div>
+                    <Link
+                      href={cat.primaryHref}
+                      className="text-xs font-black text-brand-primary hover:underline inline-flex items-center gap-1 pt-1"
+                    >
+                      <span>View Solutions</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
-                  <h3 className="text-xl font-black text-gray-900 mb-3 tracking-tight group-hover:text-brand-primary transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-slate-600 leading-relaxed text-sm font-medium mb-6 line-clamp-3">
-                    {item.description}
-                  </p>
-                </div>
 
-                <div className="pt-5 border-t border-slate-100 flex items-center justify-between text-xs font-black text-brand-primary group-hover:gap-2 transition-all">
-                  <span>Explore Service</span>
-                  <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                  <h3 className="text-2xl font-black text-gray-900 mb-2.5 tracking-tight group-hover:text-brand-primary transition-colors">
+                    {cat.title}
+                  </h3>
+                  <p className="text-sm text-slate-600 font-medium leading-relaxed mb-6">
+                    {cat.description}
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-5 border-t border-slate-100">
+                    {cat.items.map((item) => (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-brand-primary py-1.5 px-2.5 rounded-xl hover:bg-brand-subtle/60 transition-colors"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+                        <span>{item.label}</span>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </Link>
+              </div>
             );
           })}
         </div>
 
-        <div className="mt-16 text-center">
+        <div className="mt-14 text-center">
           <Link
             href="/services"
-            className="inline-flex items-center gap-2 px-9 py-4 rounded-full bg-brand-dark hover:bg-brand-deep text-white font-black text-sm transition-all hover:scale-105 shadow-xl shadow-brand-dark/15 active:scale-95"
+            className="inline-flex items-center gap-2 px-9 py-4 rounded-full bg-gray-900 hover:bg-black text-white font-black text-sm shadow-xl transition-all hover:-translate-y-0.5 active:scale-95"
           >
-            View All Research Solutions <ArrowRight className="w-4 h-4" />
+            <span>Explore All Services</span>
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

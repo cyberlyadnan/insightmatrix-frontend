@@ -25,6 +25,7 @@ import { CustomDropdown } from "@/components/ui/custom-dropdown";
 
 export default function ContactForm() {
   const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
+  const [websiteUrl, setWebsiteUrl] = useState("");
 
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
@@ -56,7 +57,7 @@ export default function ContactForm() {
   });
 
   function onSubmit(values: ContactFormValues) {
-    submitMutation.mutate(values);
+    submitMutation.mutate({ ...values, websiteUrl });
   }
 
   if (isSubmitSuccessful) {
@@ -81,6 +82,16 @@ export default function ContactForm() {
       <h3 className="text-2xl font-bold text-gray-900 mb-6">Send Us a Message</h3>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="sr-only" aria-hidden="true">
+            <input
+              type="text"
+              name="websiteUrl"
+              tabIndex={-1}
+              autoComplete="off"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+            />
+          </div>
           <FormField
             control={form.control}
             name="name"

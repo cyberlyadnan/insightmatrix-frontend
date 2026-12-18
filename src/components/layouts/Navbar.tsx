@@ -8,29 +8,18 @@ import {
   X,
   User,
   ArrowRight,
-  ShoppingCart,
-  Landmark,
-  Film,
-  Cross,
-  Building,
-  Users,
-  Shirt,
-  Cpu,
-  Plane,
-  FileText,
-  CalendarCheck,
-  BookOpen,
-  Folder,
   BarChart3,
   Stethoscope,
   PhoneCall,
   Code,
   Layers,
-  Sparkles,
-  ShieldCheck,
-  CheckCircle2,
-  HelpCircle,
   Globe,
+  Database,
+  Landmark,
+  BookOpen,
+  FileText,
+  CalendarCheck,
+  ChevronDown,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ImxLogo } from "@/components/brand";
@@ -39,82 +28,81 @@ import { useAuthStore } from "@/store/authStore";
 
 interface CategoryItem {
   title: string;
+  description: string;
   href: string;
   icon: React.ElementType;
 }
 
-const PUBLIC_DATA_CATEGORIES: CategoryItem[] = [
-  { title: "Consumer & retail", href: "/services/b2c-market-research", icon: ShoppingCart },
-  { title: "Economy & business", href: "/services/b2b-market-research", icon: Landmark },
-  { title: "Entertainment, arts, & media", href: "/research", icon: Film },
-  { title: "Health & pharma", href: "/services/healthcare-market-research", icon: Cross },
-  { title: "Politics & current affairs", href: "/research", icon: Building },
-  { title: "Society & lifestyle", href: "/services/b2c-market-research", icon: Users },
-  { title: "Sports & esports", href: "/research", icon: Shirt },
-  { title: "Technology & digital", href: "/services/b2b-market-research", icon: Cpu },
-  { title: "Travel & transport", href: "/research", icon: Plane },
-];
-
-const PUBLIC_DATA_TYPES: CategoryItem[] = [
-  { title: "Articles & Insights", href: "/research", icon: FileText },
-  { title: "Events & Webinars", href: "/contact", icon: CalendarCheck },
-  { title: "Reports & Panel Book", href: "/panel-book", icon: BookOpen },
-  { title: "All publications", href: "/services", icon: Folder },
-];
-
-const SOLUTIONS_CATEGORIES: CategoryItem[] = [
-  { title: "Online CAWI Surveys", href: "/services/online-data-collection", icon: BarChart3 },
-  { title: "Global Panel Provider", href: "/panel-book", icon: Globe },
-  { title: "B2B Executive Panels", href: "/services/b2b-market-research", icon: Landmark },
+const SERVICE_MENU_CATEGORIES: CategoryItem[] = [
+  {
+    title: "Data Collection & Sample",
+    description: "Global CAWI, B2B, B2C, Healthcare & Custom Recruitment",
+    href: "/services/online-data-collection",
+    icon: Database,
+  },
+  {
+    title: "Market Research & Insights",
+    description: "Brand tracking, concept testing, pricing, U&A & segmentation",
+    href: "/services/quantitative-market-research",
+    icon: BarChart3,
+  },
   {
     title: "Healthcare & Life Sciences",
+    description: "Physicians, specialists, pharmacists, patients & caregivers",
     href: "/services/healthcare-market-research",
     icon: Stethoscope,
   },
-  { title: "Qualitative (IDIs & FGDs)", href: "/services/qualitative-research", icon: FileText },
   {
-    title: "CATI Interviewing",
-    href: "/services/cati-computer-assisted-telephone-interviewing",
+    title: "B2B Decision-Makers",
+    description: "Executives, IT leaders, finance, HR & enterprise buyers",
+    href: "/services/b2b-market-research",
+    icon: Landmark,
+  },
+  {
+    title: "Qualitative & CATI Fieldwork",
+    description: "IDIs, FGDs, qualitative recruitment & telephone interviewing",
+    href: "/services/qualitative-market-research",
     icon: PhoneCall,
   },
   {
-    title: "Survey Programming & Hosting",
-    href: "/services/survey-programming-hosting",
+    title: "Survey Programming & Data",
+    description: "Scripting, hosting, data cleaning, coding & validation",
+    href: "/services/survey-programming",
     icon: Code,
   },
+];
+
+const EXPLORE_LINKS: CategoryItem[] = [
   {
-    title: "Data Processing & Tabulation",
-    href: "/services/translation-localization-services",
+    title: "All Research Services",
+    description: "Browse complete service directory",
+    href: "/services",
     icon: Layers,
   },
-];
-
-const SOLUTIONS_TYPES: CategoryItem[] = [
-  { title: "Sample Feasibility Estimator", href: "/contact", icon: CalendarCheck },
-  { title: "Global Panel Specs 2026", href: "/panel-book", icon: BookOpen },
-  { title: "Methodology Documentation", href: "/about#process", icon: FileText },
-  { title: "Explore All Services", href: "/services", icon: Folder },
-];
-
-const COMPANY_CATEGORIES: CategoryItem[] = [
-  { title: "Why InsightMatrix", href: "/about", icon: Sparkles },
-  { title: "9-Stage Quality Controls", href: "/about#quality", icon: ShieldCheck },
-  { title: "Our 5-Step Process", href: "/about#process", icon: CheckCircle2 },
-  { title: "Contact Sales & Feasibility", href: "/contact", icon: ArrowRight },
-  { title: "Privacy Policy & GDPR", href: "/privacy", icon: HelpCircle },
-  { title: "Terms of Service", href: "/terms", icon: FileText },
-];
-
-const COMPANY_TYPES: CategoryItem[] = [
-  { title: "Global Panel Book", href: "/panel-book", icon: BookOpen },
-  { title: "Feasibility Request", href: "/contact", icon: CalendarCheck },
-  { title: "Quality Assurance Framework", href: "/about#quality", icon: ShieldCheck },
+  {
+    title: "Global Research Coverage",
+    description: "Supported regions & multi-country execution",
+    href: "/global-coverage",
+    icon: Globe,
+  },
+  {
+    title: "Research Insights",
+    description: "Articles, methodologies & case studies",
+    href: "/research",
+    icon: FileText,
+  },
+  {
+    title: "Global Panel Book",
+    description: "Audience capabilities & specifications",
+    href: "/panel-book",
+    icon: BookOpen,
+  },
 ];
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [activeTab, setActiveTab] = useState<"public-data" | "solutions" | "company" | null>(null);
+  const [servicesOpen, setServicesOpen] = useState(false);
 
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pathname = usePathname();
@@ -142,13 +130,13 @@ export default function Navbar() {
     };
 
     handleScroll();
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isAuthPage, pathname]);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    setActiveTab(null);
+    setServicesOpen(false);
     setIsOpen(false);
   }, [pathname]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -156,23 +144,32 @@ export default function Navbar() {
   if (isSurveyStartPage || isSurveyCallbackPage) return null;
   if (isAuthPage || isAdminPage || isDashboardPage || isVendorPage) return null;
 
-  const handleMouseEnter = (tab: "public-data" | "solutions" | "company") => {
+  const openServicesMenu = () => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    setActiveTab(tab);
+    setServicesOpen(true);
   };
 
-  const handleMouseLeave = () => {
+  const closeServicesMenu = () => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     hoverTimeoutRef.current = setTimeout(() => {
-      setActiveTab(null);
-    }, 200);
+      setServicesOpen(false);
+    }, 180);
   };
 
   const isLightSurface = isScrolled || !isHomePage;
 
+  const linkClasses = (href: string) => {
+    const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+    if (active) {
+      return "px-4 py-2 rounded-full font-bold text-sm bg-brand-primary text-white shadow-md shadow-brand-primary/25 transition-all";
+    }
+    return isLightSurface
+      ? "px-4 py-2 rounded-full font-bold text-sm text-gray-800 hover:text-brand-primary hover:bg-brand-subtle transition-all"
+      : "px-4 py-2 rounded-full font-bold text-sm text-white/90 hover:text-white hover:bg-white/10 transition-all";
+  };
+
   return (
     <>
-      {/* Sticky Header Wrapper: FIXED TOP-0 WITHOUT ANY BORDER LINES */}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           isScrolled
@@ -181,422 +178,182 @@ export default function Navbar() {
               ? "bg-transparent text-white py-4"
               : "bg-white/95 backdrop-blur-md shadow-sm text-gray-900 py-3.5"
         }`}
-        onMouseLeave={handleMouseLeave}
+        onMouseLeave={closeServicesMenu}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-12">
-            {/* Logo */}
-            <div className="flex-shrink-0 flex items-center gap-4">
+          <div className="flex justify-between items-center h-12 gap-3">
+            {/* Brand Logo */}
+            <div className="flex-shrink-0 flex items-center">
               <ImxLogo href="/" size="md" priority surface={isLightSurface ? "light" : "dark"} />
             </div>
 
-            {/* Navigation Pill Links in Brand Primary Theme */}
-            <nav className="hidden lg:flex items-center space-x-2 relative">
-              {/* Tab 1: Public data */}
-              <div className="relative" onMouseEnter={() => handleMouseEnter("public-data")}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(activeTab === "public-data" ? null : "public-data")}
-                  className={`px-6 py-2.5 rounded-full font-black text-sm transition-all ${
-                    activeTab === "public-data"
-                      ? "bg-brand-primary text-white shadow-lg shadow-brand-primary/30 scale-105"
-                      : isLightSurface
-                        ? "text-gray-800 hover:text-brand-primary hover:bg-brand-subtle"
-                        : "text-white/90 hover:text-white hover:bg-white/10"
-                  }`}
+            {/* Minimal Primary Navigation: Services, Industries, About, Contact */}
+            <nav className="hidden lg:flex items-center space-x-1 relative">
+              <div className="relative" onMouseEnter={openServicesMenu}>
+                <Link
+                  href="/services"
+                  className={`${linkClasses("/services")} inline-flex items-center gap-1`}
                 >
-                  Public data
-                </button>
-                {activeTab === "public-data" && (
-                  <motion.div
-                    layoutId="activeTabCaret"
-                    transition={{ type: "spring", stiffness: 400, damping: 35 }}
-                    className="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[10px] border-b-white absolute -bottom-[18px] left-1/2 -translate-x-1/2 z-[60] pointer-events-none"
+                  <span>Services</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      servicesOpen ? "rotate-180" : ""
+                    }`}
                   />
-                )}
+                </Link>
               </div>
 
-              {/* Tab 2: Solutions */}
-              <div className="relative" onMouseEnter={() => handleMouseEnter("solutions")}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(activeTab === "solutions" ? null : "solutions")}
-                  className={`px-6 py-2.5 rounded-full font-black text-sm transition-all ${
-                    activeTab === "solutions"
-                      ? "bg-brand-primary text-white shadow-lg shadow-brand-primary/30 scale-105"
-                      : isLightSurface
-                        ? "text-gray-800 hover:text-brand-primary hover:bg-brand-subtle"
-                        : "text-white/90 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  Solutions
-                </button>
-                {activeTab === "solutions" && (
-                  <motion.div
-                    layoutId="activeTabCaret"
-                    transition={{ type: "spring", stiffness: 400, damping: 35 }}
-                    className="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[10px] border-b-white absolute -bottom-[18px] left-1/2 -translate-x-1/2 z-[60] pointer-events-none"
-                  />
-                )}
-              </div>
+              <Link href="/industries" className={linkClasses("/industries")}>
+                Industries
+              </Link>
 
-              {/* Tab 3: Company */}
-              <div className="relative" onMouseEnter={() => handleMouseEnter("company")}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(activeTab === "company" ? null : "company")}
-                  className={`px-6 py-2.5 rounded-full font-black text-sm transition-all ${
-                    activeTab === "company"
-                      ? "bg-brand-primary text-white shadow-lg shadow-brand-primary/30 scale-105"
-                      : isLightSurface
-                        ? "text-gray-800 hover:text-brand-primary hover:bg-brand-subtle"
-                        : "text-white/90 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  Company
-                </button>
-                {activeTab === "company" && (
-                  <motion.div
-                    layoutId="activeTabCaret"
-                    transition={{ type: "spring", stiffness: 400, damping: 35 }}
-                    className="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[10px] border-b-white absolute -bottom-[18px] left-1/2 -translate-x-1/2 z-[60] pointer-events-none"
-                  />
-                )}
-              </div>
+              <Link href="/about" className={linkClasses("/about")}>
+                About
+              </Link>
+
+              <Link href="/contact" className={linkClasses("/contact")}>
+                Contact
+              </Link>
             </nav>
 
-            {/* Right Action Buttons */}
-            <div className="hidden md:flex items-center space-x-3">
-              {isSignedIn ? (
-                <Link
-                  href={accountHref}
-                  className={`px-6 py-2 rounded-full font-bold text-sm transition-all flex items-center gap-2 ${
-                    isLightSurface
-                      ? "border border-gray-200 text-gray-900 hover:bg-gray-50"
-                      : "border border-white/20 text-white bg-white/10 hover:bg-white/20"
-                  }`}
-                >
-                  <User size={16} />
-                  <span>Account</span>
-                </Link>
-              ) : (
-                <>
+            {/* Right Action Buttons: Request Feasibility + Portal */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Link
+                href="/request-feasibility"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 rounded-full font-black text-xs sm:text-sm text-white bg-brand-primary hover:bg-brand-hover shadow-md shadow-brand-primary/30 transition-all hover:scale-[1.02] active:scale-95 whitespace-nowrap"
+              >
+                <span>Request Feasibility</span>
+                <ArrowRight className="w-3.5 h-3.5 hidden sm:inline" />
+              </Link>
+
+              <div className="hidden md:flex items-center">
+                {isSignedIn ? (
+                  <Link
+                    href={accountHref}
+                    className={`px-4 py-2 rounded-full font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5 ${
+                      isLightSurface
+                        ? "border border-gray-200 text-gray-800 hover:bg-gray-50"
+                        : "border border-white/20 text-white bg-white/10 hover:bg-white/20"
+                    }`}
+                  >
+                    <User size={15} />
+                    <span>Account</span>
+                  </Link>
+                ) : (
                   <Link
                     href={ROUTES.login}
-                    className={`px-6 py-2 rounded-full font-bold text-sm transition-all ${
+                    className={`px-4 py-2 rounded-full font-bold text-xs sm:text-sm transition-all ${
                       isLightSurface
-                        ? "text-gray-800 hover:text-gray-900 hover:bg-gray-100"
-                        : "text-white/90 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20"
+                        ? "border border-gray-200 text-gray-800 hover:bg-gray-50"
+                        : "border border-white/20 text-white bg-white/10 hover:bg-white/20"
                     }`}
                   >
                     Log in
                   </Link>
-                  <Link
-                    href={ROUTES.register}
-                    className="px-6 py-2 rounded-full font-bold text-sm text-white bg-brand-primary hover:bg-brand-hover shadow-md shadow-brand-primary/30 transition-all hover:scale-105 active:scale-95"
-                  >
-                    Sign up
-                  </Link>
-                </>
-              )}
-            </div>
+                )}
+              </div>
 
-            {/* Mobile Hamburger */}
-            <div className="lg:hidden flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsOpen(true)}
-                className={`p-2 focus:outline-none ${
-                  isLightSurface ? "text-gray-900" : "text-white"
-                }`}
-              >
-                <Menu size={26} />
-              </button>
+              {/* Mobile Hamburger */}
+              <div className="lg:hidden flex items-center">
+                <button
+                  type="button"
+                  aria-label="Open navigation menu"
+                  onClick={() => setIsOpen(true)}
+                  className={`p-2 rounded-xl focus:outline-none ${
+                    isLightSurface
+                      ? "text-gray-900 hover:bg-gray-100"
+                      : "text-white hover:bg-white/10"
+                  }`}
+                >
+                  <Menu className="w-6 h-6" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* YouGov Styled Mega Dropdown Menu - Brand Primary Colors */}
+        {/* Desktop Services Mega-Dropdown */}
         <AnimatePresence>
-          {activeTab && (
+          {servicesOpen && (
             <motion.div
-              initial={{ opacity: 0, y: -6 }}
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              onMouseEnter={() => {
-                if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-              }}
-              onMouseLeave={handleMouseLeave}
-              className="absolute top-full left-0 right-0 pt-3 px-4 sm:px-6 lg:px-8 z-50 text-gray-900 pointer-events-auto"
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              onMouseEnter={openServicesMenu}
+              onMouseLeave={closeServicesMenu}
+              className="hidden lg:block absolute top-full left-0 right-0 bg-white border-t border-gray-100 shadow-2xl z-40 text-gray-900"
             >
-              <div className="max-w-6xl mx-auto relative">
-                <div className="bg-white rounded-[28px] shadow-2xl border border-gray-100/90 p-8 text-gray-900 overflow-hidden">
-                  {/* TAB 1: PUBLIC DATA */}
-                  {activeTab === "public-data" && (
-                    <div className="grid grid-cols-12 gap-8">
-                      {/* Left Column */}
-                      <div className="col-span-4 border-r border-gray-100 pr-6 space-y-4">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase">
-                          Content highlights
-                        </h4>
-
-                        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-brand-accent1 via-brand-primary to-brand-accent2 p-6 text-white shadow-md">
-                          <div className="text-[10px] font-extrabold uppercase tracking-widest bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full inline-block mb-3">
-                            / InsightMatrix Intelligence
-                          </div>
-                          <h5 className="text-lg font-black leading-tight mb-4 drop-shadow">
-                            Most Recommended Brands 2026
-                          </h5>
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                <div className="grid grid-cols-12 gap-8">
+                  <div className="col-span-8 border-r border-gray-100 pr-8">
+                    <h4 className="text-xs font-extrabold text-brand-primary tracking-wider uppercase mb-4">
+                      Research & Data Collection Services
+                    </h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      {SERVICE_MENU_CATEGORIES.map((item) => {
+                        const Icon = item.icon;
+                        return (
                           <Link
-                            href="/panel-book"
-                            className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-white text-brand-primary hover:bg-gray-50 text-xs font-black shadow transition-all"
+                            key={item.title}
+                            href={item.href}
+                            className="flex items-start gap-3 p-3 rounded-2xl hover:bg-brand-subtle/70 group transition-colors"
                           >
-                            Download now
+                            <div className="w-9 h-9 rounded-xl bg-brand-subtle text-brand-primary group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-bold text-gray-900 group-hover:text-brand-primary">
+                                {item.title}
+                              </div>
+                              <div className="text-xs text-gray-500 mt-0.5 leading-snug">
+                                {item.description}
+                              </div>
+                            </div>
                           </Link>
-                        </div>
-
-                        <h5 className="font-bold text-sm text-gray-900">
-                          Most recommended brands 2026
-                        </h5>
-
-                        <ul className="space-y-2 text-xs text-gray-700 pt-2 border-t border-gray-100">
-                          <li>
-                            <Link
-                              href="/services/b2c-market-research"
-                              className="hover:text-brand-primary transition-colors font-medium block"
-                            >
-                              Netherlands&apos; FMCG Brands of Summer 2026
-                            </Link>
-                          </li>
-                          <li>
-                            <Link
-                              href="/services/b2b-market-research"
-                              className="hover:text-brand-primary transition-colors font-medium block"
-                            >
-                              Hong Kong Advertisers of the Month 2026
-                            </Link>
-                          </li>
-                          <li>
-                            <Link
-                              href="/research"
-                              className="hover:text-brand-primary transition-colors font-medium block"
-                            >
-                              Finland Word of Mouth Risers 2026
-                            </Link>
-                          </li>
-                        </ul>
-                      </div>
-
-                      {/* Middle Column */}
-                      <div className="col-span-5 border-r border-gray-100 pr-6">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          By category
-                        </h4>
-                        <div className="grid grid-cols-1 gap-2">
-                          {PUBLIC_DATA_CATEGORIES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-1.5 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Right Column */}
-                      <div className="col-span-3">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          By type
-                        </h4>
-                        <div className="space-y-3">
-                          {PUBLIC_DATA_TYPES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-2 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
+                        );
+                      })}
                     </div>
-                  )}
+                  </div>
 
-                  {/* TAB 2: SOLUTIONS */}
-                  {activeTab === "solutions" && (
-                    <div className="grid grid-cols-12 gap-8">
-                      <div className="col-span-4 border-r border-gray-100 pr-6 space-y-4">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase">
-                          Featured Solutions
-                        </h4>
-
-                        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-brand-accent1 via-brand-dark to-slate-900 p-6 text-white shadow-md">
-                          <div className="text-[10px] font-extrabold uppercase tracking-widest bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full inline-block mb-3">
-                            / Global Fieldwork
-                          </div>
-                          <h5 className="text-lg font-black leading-tight mb-3">
-                            End-to-End Market Research Services
-                          </h5>
-                          <p className="text-xs text-white/80 mb-4">
-                            Quantitative CAWI, Qualitative IDIs & FGDs, Healthcare & CATI
-                            operations.
-                          </p>
+                  <div className="col-span-4 space-y-4">
+                    <h4 className="text-xs font-extrabold text-brand-primary tracking-wider uppercase mb-3">
+                      Explore Capabilities
+                    </h4>
+                    <div className="space-y-2">
+                      {EXPLORE_LINKS.map((item) => {
+                        const Icon = item.icon;
+                        return (
                           <Link
-                            href="/services"
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-brand-primary text-white hover:bg-brand-hover text-xs font-black shadow transition-all"
+                            key={item.title}
+                            href={item.href}
+                            className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-brand-subtle/70 group transition-colors"
                           >
-                            Explore Solutions <ArrowRight className="w-3 h-3" />
+                            <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-bold text-gray-900 group-hover:text-brand-primary">
+                                {item.title}
+                              </div>
+                              <div className="text-[11px] text-gray-500">{item.description}</div>
+                            </div>
                           </Link>
-                        </div>
-
-                        <h5 className="font-bold text-sm text-gray-900">
-                          Why Top Brands Choose InsightMatrix
-                        </h5>
-                        <p className="text-xs text-gray-600 leading-relaxed">
-                          Verified respondent recruitment, strict 9-stage quality checks, and 2-hour
-                          feasibility quotes.
-                        </p>
-                      </div>
-
-                      <div className="col-span-5 border-r border-gray-100 pr-6">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          Research Services
-                        </h4>
-                        <div className="grid grid-cols-1 gap-2">
-                          {SOLUTIONS_CATEGORIES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-1.5 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="col-span-3">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          Resources & Tools
-                        </h4>
-                        <div className="space-y-3">
-                          {SOLUTIONS_TYPES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-2 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
+                        );
+                      })}
                     </div>
-                  )}
 
-                  {/* TAB 3: COMPANY */}
-                  {activeTab === "company" && (
-                    <div className="grid grid-cols-12 gap-8">
-                      <div className="col-span-4 border-r border-gray-100 pr-6 space-y-4">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase">
-                          About InsightMatrix
-                        </h4>
-
-                        <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-brand-dark via-slate-900 to-brand-accent1 p-6 text-white shadow-md">
-                          <div className="text-[10px] font-extrabold uppercase tracking-widest bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full inline-block mb-3">
-                            / Company Overview
-                          </div>
-                          <h5 className="text-lg font-black leading-tight mb-2">
-                            Better Insights. Smarter Decisions.
-                          </h5>
-                          <p className="text-xs text-white/80 mb-4">
-                            Global market research & data collection partner serving agencies,
-                            consultancies, & brands worldwide.
-                          </p>
-                          <Link
-                            href="/about"
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-brand-primary hover:bg-brand-hover text-white text-xs font-black shadow transition-all"
-                          >
-                            About Us <ArrowRight className="w-3 h-3" />
-                          </Link>
-                        </div>
+                    <Link
+                      href="/request-feasibility"
+                      className="flex items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-brand-dark to-brand-accent1 text-white group"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <CalendarCheck className="w-4 h-4 text-brand-light" />
+                        <span className="text-xs font-black">Request Project Feasibility</span>
                       </div>
-
-                      <div className="col-span-5 border-r border-gray-100 pr-6">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          Company & Quality
-                        </h4>
-                        <div className="grid grid-cols-1 gap-2">
-                          {COMPANY_CATEGORIES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-1.5 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-7 h-7 rounded-lg bg-gray-100 text-gray-600 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="col-span-3">
-                        <h4 className="text-xs font-bold text-brand-primary tracking-wide uppercase mb-4">
-                          Support
-                        </h4>
-                        <div className="space-y-3">
-                          {COMPANY_TYPES.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <Link
-                                key={item.title}
-                                href={item.href}
-                                className="flex items-center gap-3 group text-sm font-semibold text-gray-800 hover:text-brand-primary transition-colors p-2 rounded-xl hover:bg-brand-subtle"
-                              >
-                                <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 group-hover:bg-brand-primary group-hover:text-white flex items-center justify-center transition-all">
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span>{item.title}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </motion.div>
@@ -626,6 +383,7 @@ export default function Navbar() {
                 <ImxLogo href="/" size="sm" surface="light" />
                 <button
                   type="button"
+                  aria-label="Close navigation menu"
                   onClick={() => setIsOpen(false)}
                   className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 hover:text-gray-900 transition-colors"
                 >
@@ -633,76 +391,69 @@ export default function Navbar() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-                <div className="space-y-3">
-                  <div className="border-b border-gray-100 pb-3">
-                    <h4 className="text-xs font-bold text-brand-primary uppercase mb-2">
-                      Public data
-                    </h4>
-                    {PUBLIC_DATA_CATEGORIES.slice(0, 5).map((item) => (
-                      <Link
-                        key={item.title}
-                        href={item.href}
-                        onClick={() => setIsOpen(false)}
-                        className="block py-1.5 text-sm font-semibold text-gray-700 hover:text-brand-primary"
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
-                  </div>
-
-                  <div className="border-b border-gray-100 pb-3">
-                    <h4 className="text-xs font-bold text-brand-primary uppercase mb-2">
-                      Solutions
-                    </h4>
-                    {SOLUTIONS_CATEGORIES.slice(0, 5).map((item) => (
-                      <Link
-                        key={item.title}
-                        href={item.href}
-                        onClick={() => setIsOpen(false)}
-                        className="block py-1.5 text-sm font-semibold text-gray-700 hover:text-brand-primary"
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
-                  </div>
-
-                  <div className="border-b border-gray-100 pb-3">
-                    <h4 className="text-xs font-bold text-brand-primary uppercase mb-2">Company</h4>
-                    {COMPANY_CATEGORIES.slice(0, 4).map((item) => (
-                      <Link
-                        key={item.title}
-                        href={item.href}
-                        onClick={() => setIsOpen(false)}
-                        className="block py-1.5 text-sm font-semibold text-gray-700 hover:text-brand-primary"
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
-                  </div>
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar">
+                <div className="space-y-1 border-b border-gray-100 pb-4">
+                  {[
+                    { label: "Services", href: "/services" },
+                    { label: "Industries", href: "/industries" },
+                    { label: "Global Research Coverage", href: "/global-coverage" },
+                    { label: "Research Insights", href: "/research" },
+                    { label: "About InsightMatrix", href: "/about" },
+                    { label: "Contact", href: "/contact" },
+                  ].map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsOpen(false)}
+                      className="block py-2.5 px-3 rounded-xl text-base font-bold text-gray-800 hover:bg-brand-subtle hover:text-brand-primary transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
                 </div>
 
-                <div className="pt-2 space-y-3">
+                <div className="pt-1 space-y-3">
                   <Link
-                    href={ROUTES.register}
+                    href="/request-feasibility"
                     onClick={() => setIsOpen(false)}
-                    className="flex items-center justify-center w-full py-3.5 rounded-2xl bg-brand-primary text-white font-black text-sm shadow-xl shadow-brand-primary/20"
+                    className="flex items-center justify-center gap-2 w-full py-3.5 rounded-2xl bg-brand-primary text-white font-black text-sm shadow-xl shadow-brand-primary/20"
                   >
-                    Sign up
+                    <span>Request Project Feasibility</span>
+                    <ArrowRight className="w-4 h-4" />
                   </Link>
-                  <Link
-                    href={ROUTES.login}
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center justify-center w-full py-3.5 rounded-2xl border-2 border-gray-200 text-gray-900 font-black text-sm hover:bg-gray-50"
-                  >
-                    Log in
-                  </Link>
+
+                  {isSignedIn ? (
+                    <Link
+                      href={accountHref}
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center justify-center w-full py-3 rounded-2xl border-2 border-gray-200 text-gray-900 font-bold text-sm hover:bg-gray-50"
+                    >
+                      Account
+                    </Link>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Link
+                        href={ROUTES.login}
+                        onClick={() => setIsOpen(false)}
+                        className="flex items-center justify-center py-3 rounded-2xl border-2 border-gray-200 text-gray-900 font-bold text-sm hover:bg-gray-50"
+                      >
+                        Log in
+                      </Link>
+                      <Link
+                        href={ROUTES.register}
+                        onClick={() => setIsOpen(false)}
+                        className="flex items-center justify-center py-3 rounded-2xl border-2 border-brand-primary/30 text-brand-primary font-bold text-sm hover:bg-brand-subtle"
+                      >
+                        Sign up
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="p-4 border-t border-gray-100 bg-gray-50 text-center">
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                  &copy; {new Date().getFullYear()} InsightMatrix Research
+                  &copy; {new Date().getFullYear()} InsightMatrix Research Private Limited
                 </p>
               </div>
             </motion.div>

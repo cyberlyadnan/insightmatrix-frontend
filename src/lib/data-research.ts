@@ -32,7 +32,7 @@ const sampleImages = [
   "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&q=80&w=800",
 ];
 
-// Map all 25+ client research case studies dynamically from CASE_STUDIES
+// Map structured research capabilities & case frameworks without inflated/unverified claims
 export const caseStudies: CaseStudy[] = CASE_STUDIES.map((cs: CaseStudyItem, idx: number) => {
   const isIndustry = cs.category === "Industry Vertical";
   const audienceList = cs.targetAudiences
@@ -46,24 +46,22 @@ export const caseStudies: CaseStudy[] = CASE_STUDIES.map((cs: CaseStudyItem, idx
     category: cs.category,
     title: cs.title,
     excerpt:
-      cs.summary ||
-      cs.subtitle ||
-      `Comprehensive research intelligence study covering ${cs.title}.`,
+      cs.summary || cs.subtitle || `Structured research execution overview covering ${cs.title}.`,
     image: sampleImages[idx % sampleImages.length],
-    client: isIndustry ? "Global Enterprise Partner" : "InsightMatrix Research Intelligence",
-    duration: isIndustry ? "Multi-Phase Study" : "Continuous Longitudinal Track",
+    client: isIndustry ? "Industry Research Practice" : "InsightMatrix Research Execution",
+    duration: isIndustry ? "Sector-Aligned Fieldwork" : "Custom Study Scope",
     results: [
-      { label: "Data Quality", value: "99.8%", iconName: "ShieldCheck" },
-      { label: "Markets Covered", value: "80+", iconName: "Globe" },
-      { label: "Response Speed", value: "2.5x", iconName: "Zap" },
+      { label: "Quality Control", value: "Multi-Stage", iconName: "ShieldCheck" },
+      { label: "Field Scope", value: "India & Global", iconName: "Globe" },
+      { label: "Execution", value: "Coordinated", iconName: "Zap" },
     ],
     challenge:
       cs.subtitle || `Executing precision data collection and audience recruitment in ${cs.title}.`,
     solution:
       cs.keyCapabilities.length > 0
-        ? `Deployed specialized multi-methodology framework: ${cs.keyCapabilities.slice(0, 4).join(", ")}.`
-        : "Multi-market sampling across verified decision-makers and specialized demographics.",
-    fullStory: `${cs.summary}\n\nKey Audiences Covered: ${audienceList || "Verified Global Panelists"}.\n\nMethodologies: ${cs.methodologies.join(", ") || "Quantitative & Qualitative Mix"}.`,
+        ? `Deployed structured methodology workflow: ${cs.keyCapabilities.slice(0, 4).join(", ")}.`
+        : "Targeted sampling across verified audiences aligned with study parameters.",
+    fullStory: `${cs.summary}\n\nTarget Audiences: ${audienceList || "Defined Study Cohorts"}.\n\nMethodologies: ${cs.methodologies.join(", ") || "Quantitative & Qualitative Execution"}.`,
     capabilities: cs.keyCapabilities,
     faqs: cs.faqs,
   };

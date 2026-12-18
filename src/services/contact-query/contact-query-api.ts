@@ -1,5 +1,23 @@
 import { apiClient } from "@/services/api";
 
+export type FeasibilityDetails = {
+  companyName?: string;
+  phone?: string;
+  country?: string;
+  role?: string;
+  servicesRequired?: string[];
+  projectTitle?: string;
+  targetCountries?: string;
+  targetAudience?: string;
+  industry?: string;
+  sampleSize?: string;
+  loi?: string;
+  incidenceRate?: string;
+  expectedStartDate?: string;
+  expectedCompletionDate?: string;
+  attachments?: Array<{ fileName: string; mimeType: string; size: number; url?: string }>;
+};
+
 export type ContactQuery = {
   id: string;
   name: string;
@@ -11,6 +29,7 @@ export type ContactQuery = {
   archived: boolean;
   labels: string[];
   source: string;
+  feasibilityDetails?: FeasibilityDetails | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -32,8 +51,21 @@ export async function submitContactQuery(payload: {
   email: string;
   subject: string;
   message: string;
+  websiteUrl?: string;
 }): Promise<ContactQuery> {
   const { data } = await apiClient.post<ApiEnvelope<ContactQuery>>("/contact-queries", payload);
+  return data.data;
+}
+
+export async function submitFeasibilityRequest(formData: FormData): Promise<ContactQuery> {
+  const { data } = await apiClient.post<ApiEnvelope<ContactQuery>>(
+    "/contact-queries/feasibility",
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60_000,
+    }
+  );
   return data.data;
 }
 

@@ -218,16 +218,16 @@ export default function Footer() {
                 </div>
                 <div>
                   <div className="text-[10px] uppercase font-bold text-gray-500">Website</div>
-                  <div>www.insightmatrix.online</div>
+                  <div>insightmatrix.online</div>
                 </div>
               </div>
 
               <div className="pt-2">
                 <Link
-                  href="/contact"
+                  href="/request-feasibility"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-primary hover:bg-brand-hover text-white text-xs font-black uppercase tracking-wider transition-all"
                 >
-                  Request a Quote <ArrowRight size={14} />
+                  Request Project Feasibility <ArrowRight size={14} />
                 </Link>
               </div>
             </div>
@@ -239,7 +239,8 @@ export default function Footer() {
           <div className="flex flex-wrap items-center gap-2">
             <span>
               © {currentYear}{" "}
-              {settings.copyrightText || "InsightMatrix Research. All rights reserved."}
+              {settings.copyrightText ||
+                "InsightMatrix Research Private Limited. All rights reserved."}
             </span>
             <span className="text-gray-700">|</span>
             <span>

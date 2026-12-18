@@ -37,14 +37,14 @@ export default function QualitySection() {
         <div className="max-w-3xl mx-auto text-center mb-20">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-xs font-black uppercase tracking-widest mb-5">
             <Sparkles className="w-3.5 h-3.5 text-brand-primary" />
-            <span>Zero-Tolerance Data Fraud</span>
+            <span>Quality Assurance Framework</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 tracking-tight mb-6">
             {qualitySection.heading}
           </h2>
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-medium">
-            {qualitySection.text} Every participant is screened, validated, and monitored through
-            our proprietary 9-point verification stack.
+            {qualitySection.text} Every project uses multi-point automated and manual checks aligned
+            to the agreed methodology.
           </p>
         </div>
 
@@ -81,15 +81,16 @@ export default function QualitySection() {
             </div>
             <div>
               <h3 className="text-xl sm:text-2xl font-black text-white">
-                99.8% Certified Clean Data Guarantee
+                Structured Multi-Layer Data Validation
               </h3>
               <p className="text-sm text-slate-300 font-medium mt-1">
-                Invalid or fraudulent completes are replaced immediately at zero cost.
+                Responses flagged for speeding, duplication, geo mismatch, or invalid open-ends are
+                filtered prior to final dataset delivery.
               </p>
             </div>
           </div>
           <div className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/10 text-xs font-black uppercase tracking-wider text-white border border-white/20 backdrop-blur-md">
-            <CheckCircle2 className="w-4 h-4 text-brand-light" /> ISO Quality Aligned
+            <CheckCircle2 className="w-4 h-4 text-brand-light" /> Documented Quality Checks
           </div>
         </div>
       </div>

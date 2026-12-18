@@ -428,6 +428,59 @@ export default function AdminQueries() {
                   <p className="text-gray-700 font-medium leading-[1.8] text-base md:text-lg whitespace-pre-wrap">
                     {selectedQuery.message}
                   </p>
+                  {selectedQuery.source === "feasibility_request" &&
+                    selectedQuery.feasibilityDetails && (
+                      <div className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 space-y-3">
+                        <div className="text-[11px] font-black uppercase tracking-widest text-indigo-700">
+                          Project Feasibility Metadata
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          {selectedQuery.feasibilityDetails.companyName && (
+                            <div>
+                              <span className="font-bold text-gray-500">Company: </span>
+                              <span className="font-semibold text-gray-900">
+                                {selectedQuery.feasibilityDetails.companyName}
+                              </span>
+                            </div>
+                          )}
+                          {selectedQuery.feasibilityDetails.country && (
+                            <div>
+                              <span className="font-bold text-gray-500">Client Country: </span>
+                              <span className="font-semibold text-gray-900">
+                                {selectedQuery.feasibilityDetails.country}
+                              </span>
+                            </div>
+                          )}
+                          {selectedQuery.feasibilityDetails.targetCountries && (
+                            <div>
+                              <span className="font-bold text-gray-500">Target Markets: </span>
+                              <span className="font-semibold text-gray-900">
+                                {selectedQuery.feasibilityDetails.targetCountries}
+                              </span>
+                            </div>
+                          )}
+                          {selectedQuery.feasibilityDetails.targetAudience && (
+                            <div>
+                              <span className="font-bold text-gray-500">Audience: </span>
+                              <span className="font-semibold text-gray-900">
+                                {selectedQuery.feasibilityDetails.targetAudience}
+                              </span>
+                            </div>
+                          )}
+                          {selectedQuery.feasibilityDetails.attachments &&
+                            selectedQuery.feasibilityDetails.attachments.length > 0 && (
+                              <div className="sm:col-span-2 pt-1">
+                                <span className="font-bold text-gray-500">Attachments: </span>
+                                <span className="font-semibold text-indigo-700">
+                                  {selectedQuery.feasibilityDetails.attachments
+                                    .map((a) => (a.url ? `${a.fileName} (${a.url})` : a.fileName))
+                                    .join(", ")}
+                                </span>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    )}
                   <div className="mt-12 md:mt-20 p-6 md:p-8 rounded-[2rem] bg-gray-50 border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6 mb-10 md:mb-0">
                     <div className="text-center md:text-left">
                       <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">

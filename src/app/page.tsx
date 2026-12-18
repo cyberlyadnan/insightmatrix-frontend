@@ -1,14 +1,11 @@
 import { Metadata } from "next";
 import Hero from "@/components/hero/Hero";
-import TrendingInsightsSection from "@/components/home/TrendingInsightsSection";
-import TrustSection from "@/components/home/TrustSection";
-import TrustedBy from "@/components/home/TrustedBy";
 import WhyInsightMatrix from "@/components/home/WhyInsightMatrix";
 import OurServicesSection from "@/components/home/OurServicesSection";
-import ResearchProcessSection from "@/components/home/ResearchProcessSection";
-import IndustriesSection from "@/components/home/IndustriesSection";
+import TrustSection from "@/components/home/TrustSection";
 import GlobalCoverageSection from "@/components/home/GlobalCoverageSection";
-import PanelCommunity from "@/components/home/PanelCommunity";
+import ResearchProcessSection from "@/components/home/ResearchProcessSection";
+import TrustedBy from "@/components/home/TrustedBy";
 import QualitySection from "@/components/home/QualitySection";
 import CtaSection from "@/components/home/CtaSection";
 import { HOME_PAGE_DATA } from "@/constants/site-content";
@@ -16,45 +13,35 @@ import { HOME_PAGE_DATA } from "@/constants/site-content";
 export const metadata: Metadata = {
   title: HOME_PAGE_DATA.seo.title,
   description: HOME_PAGE_DATA.seo.metaDescription,
+  alternates: { canonical: "https://insightmatrix.online/" },
 };
 
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-white">
-      {/* 1. HERO SECTION */}
+      {/* 1. HERO + SERVICE PATHWAYS */}
       <Hero />
 
-      {/* 2. YOUGOV STYLE TRENDING INSIGHTS GRID */}
-      <TrendingInsightsSection />
-
-      {/* 3. TRUST & CREDENTIALS SECTION */}
-      <TrustSection />
-
-      {/* 4. TRUSTED BY GLOBAL LEADERS & CASE STUDIES */}
-      <TrustedBy />
-
-      {/* 5. WHY INSIGHTMATRIX */}
+      {/* 2. WHY INSIGHTMATRIX */}
       <WhyInsightMatrix />
 
-      {/* 6. OUR SERVICES & SOLUTIONS */}
+      {/* 3. OUR SERVICES (4 CATEGORIES) */}
       <OurServicesSection />
 
-      {/* 7. RESEARCH PROCESS */}
-      <ResearchProcessSection />
+      {/* 4. WHO WE WORK WITH (6 SEGMENTS) */}
+      <TrustSection />
 
-      {/* 8. INDUSTRIES WE SERVE */}
-      <IndustriesSection />
-
-      {/* 9. GLOBAL COVERAGE */}
+      {/* 5. GLOBAL RESEARCH CAPABILITIES (6 REGIONS) */}
       <GlobalCoverageSection />
 
-      {/* 10. PANEL COMMUNITY SHOWCASE */}
-      <PanelCommunity />
+      {/* 6. HOW WE WORK (4 STEPS) */}
+      <ResearchProcessSection />
 
-      {/* 11. QUALITY & FRAUD PREVENTION */}
+      {/* 7. TRUST, CASE STUDIES & QUALITY PROCEDURES */}
+      <TrustedBy />
       <QualitySection />
 
-      {/* 12. CTA BANNER SECTION */}
+      {/* 8. FINAL CALL TO ACTION */}
       <CtaSection />
     </div>
   );

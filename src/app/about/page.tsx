@@ -32,6 +32,7 @@ import { ABOUT_PAGE_DATA } from "@/constants/site-content";
 export const metadata: Metadata = {
   title: ABOUT_PAGE_DATA.seo.title,
   description: ABOUT_PAGE_DATA.seo.metaDescription,
+  alternates: { canonical: "https://insightmatrix.online/about" },
 };
 
 const valueIcons = [ShieldCheck, HeartHandshake, Award, Sparkles, Target, TrendingUp];
@@ -92,10 +93,10 @@ export default function AboutPage() {
             </p>
             <div className="flex flex-wrap gap-4 justify-center lg:justify-start">
               <Link
-                href="/contact"
-                className="px-8 py-4 bg-white text-brand-primary font-black rounded-full hover:bg-gray-50 shadow-xl transition-all hover:scale-105 active:scale-95"
+                href="/request-feasibility"
+                className="px-8 py-4 bg-white text-brand-primary font-black rounded-full hover:bg-gray-50 shadow-xl transition-all hover:scale-[1.02] active:scale-95"
               >
-                Request a Quote
+                Request Project Feasibility →
               </Link>
               <Link
                 href="/services"
@@ -125,19 +126,23 @@ export default function AboutPage() {
                 ))}
               </div>
 
-              <div className="mt-10 pt-8 border-t border-slate-100 grid grid-cols-3 gap-4 text-center">
+              <div className="mt-10 pt-8 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
                 <div className="p-5 rounded-2xl bg-[#f7faff] border border-blue-100/50">
-                  <div className="text-2xl sm:text-3xl font-black text-brand-primary">80+</div>
-                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">Countries</div>
+                  <div className="text-sm font-black text-brand-primary">India &amp; Global</div>
+                  <div className="text-xs font-bold text-slate-500 mt-1">
+                    Regional &amp; International Reach
+                  </div>
                 </div>
                 <div className="p-5 rounded-2xl bg-[#f7faff] border border-blue-100/50">
-                  <div className="text-2xl sm:text-3xl font-black text-brand-primary">100%</div>
-                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">Verified QA</div>
+                  <div className="text-sm font-black text-brand-primary">Structured QA</div>
+                  <div className="text-xs font-bold text-slate-500 mt-1">
+                    Screening &amp; Validation
+                  </div>
                 </div>
                 <div className="p-5 rounded-2xl bg-[#f7faff] border border-blue-100/50">
-                  <div className="text-2xl sm:text-3xl font-black text-brand-primary">24/7</div>
-                  <div className="text-xs font-bold text-slate-500 uppercase mt-1">
-                    Field Support
+                  <div className="text-sm font-black text-brand-primary">Dedicated PM</div>
+                  <div className="text-xs font-bold text-slate-500 mt-1">
+                    Clear Single-Point Coordination
                   </div>
                 </div>
               </div>
@@ -289,10 +294,10 @@ export default function AboutPage() {
                 {approach.text}
               </p>
               <Link
-                href="/contact"
+                href="/request-feasibility"
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-brand-primary text-white font-bold text-sm shadow-xl shadow-brand-primary/20 hover:bg-brand-hover transition-all"
               >
-                Talk to Our Research Experts <ArrowRight className="w-4 h-4" />
+                Request Project Feasibility <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
 
@@ -318,20 +323,20 @@ export default function AboutPage() {
       {/* 7. OUR RESEARCH PROCESS (5 Steps) */}
       <section className="py-28 bg-[#0B0F19] text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center mb-20">
-            <span className="inline-block px-4 py-1.5 rounded-full bg-brand-primary/20 border border-brand-primary/30 text-brand-primary text-xs font-black uppercase tracking-widest mb-4">
-              5-Stage Framework
+          <div className="max-w-3xl mx-auto text-center mb-16">
+            <span className="inline-block px-4 py-1.5 rounded-full bg-brand-primary/20 border border-brand-primary/30 text-brand-light text-xs font-black uppercase tracking-widest mb-4">
+              Our Approach
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight mb-4">
-              Our Research Process
+              Our Research Approach
             </h2>
             <p className="text-base sm:text-lg text-slate-400 leading-relaxed font-medium">
-              A systematic approach designed for total data integrity, rapid turnaround, and
-              actionable business intelligence.
+              Six disciplined stages from understanding client objectives to delivering agreed
+              outputs.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {researchProcess.map((step, idx) => (
               <div
                 key={idx}

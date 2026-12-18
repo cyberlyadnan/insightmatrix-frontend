@@ -1,229 +1,106 @@
-import { Star, ArrowUpRight, Quote, ChevronRight } from "lucide-react";
-
-interface CardProps {
-  type: "case-study" | "testimonial" | "partnership" | "logo";
-  title?: string;
-  subtitle?: string;
-  content?: string;
-  author?: string;
-  authorTitle?: string;
-  logoText?: string;
-  logoColor?: string;
-  className?: string;
-  rating?: number;
-}
-
-function Card({
-  type,
-  title,
-  subtitle,
-  content,
-  author,
-  authorTitle,
-  logoText,
-  logoColor,
-  className,
-  rating,
-}: CardProps) {
-  return (
-    <div
-      className={`group rounded-3xl p-8 transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 flex flex-col h-full border border-gray-100 ${className}`}
-    >
-      {type === "logo" && (
-        <div className="flex flex-col items-center justify-center flex-1 py-10">
-          <span className={`text-4xl font-black tracking-tighter ${logoColor || "text-gray-900"}`}>
-            {logoText}
-          </span>
-          {subtitle && (
-            <span className="mt-2 text-xs font-bold text-gray-400 uppercase tracking-widest">
-              {subtitle}
-            </span>
-          )}
-        </div>
-      )}
-
-      {type === "case-study" && (
-        <>
-          <div className="mb-6 flex items-start justify-between">
-            <span
-              className={`text-3xl font-black tracking-tighter ${logoColor || "text-gray-900"}`}
-            >
-              {logoText}
-            </span>
-            <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 group-hover:bg-brand-primary group-hover:text-white transition-colors">
-              <ArrowUpRight className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="relative">
-            <Quote className="w-8 h-8 text-brand-primary opacity-20 absolute -top-4 -left-2" />
-            <p className="text-[17px] font-bold text-gray-900 leading-snug mb-6 pl-4 italic">
-              {`"${content}"`}
-            </p>
-          </div>
-          <div className="mt-auto">
-            <p className="text-sm font-bold text-gray-900">{author}</p>
-            <p className="text-xs text-gray-500 font-medium mt-1 leading-relaxed">{authorTitle}</p>
-            <span className="inline-block mt-4 text-[10px] font-bold text-brand-primary uppercase tracking-widest">
-              Case Study
-            </span>
-          </div>
-        </>
-      )}
-
-      {type === "testimonial" && (
-        <>
-          <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-brand-subtle flex items-center justify-center text-brand-primary font-black text-lg">
-              {author?.charAt(0)}
-            </div>
-            <div>
-              <p className="font-extrabold text-gray-900 leading-tight">{author}</p>
-              <p className="text-xs font-bold text-gray-400">{authorTitle}</p>
-            </div>
-          </div>
-          <Quote className="w-6 h-6 text-gray-200 mb-2" />
-          <p className="text-gray-600 text-base leading-relaxed mb-6 font-medium">{content}</p>
-          <div className="mt-auto pt-4 border-t border-gray-50 flex items-center justify-between">
-            <div className="flex gap-1">
-              {[...Array(rating || 5)].map((_, i) => (
-                <Star key={i} className="w-3.5 h-3.5 fill-brand-primary text-brand-primary" />
-              ))}
-            </div>
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-              Testimonial
-            </span>
-          </div>
-        </>
-      )}
-
-      {type === "partnership" && (
-        <>
-          <div className="mb-8 p-3 rounded-2xl bg-gray-50 inline-block">
-            <span className="text-xl font-black tracking-tighter flex items-center gap-2">
-              <span className="w-8 h-8 rounded-lg bg-brand-primary flex-shrink-0" />
-              <span className="text-gray-900">{logoText}</span>
-            </span>
-          </div>
-          <h4 className="text-xl font-extrabold text-gray-900 mb-4 leading-tight">{title}</h4>
-          <p className="text-gray-500 text-sm leading-relaxed mb-8">{content}</p>
-          <div className="mt-auto flex items-center justify-between">
-            <span className="text-[10px] font-bold text-brand-primary uppercase tracking-widest px-3 py-1 bg-brand-subtle rounded-full">
-              Partnership
-            </span>
-            <div className="w-8 h-8 rounded-full border border-gray-100 flex items-center justify-center group-hover:bg-brand-primary group-hover:border-brand-primary group-hover:text-white transition-all">
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
+import Link from "next/link";
+import { ArrowRight, Globe, Layers, Target, Users, FileCheck2 } from "lucide-react";
+import { HOME_PAGE_DATA } from "@/constants/site-content";
 
 export default function TrustedBy() {
+  const { credibilitySection } = HOME_PAGE_DATA;
+
   return (
-    <section className="py-24 bg-[#fafafa]">
+    <section className="py-24 bg-[#fafafa] border-t border-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-20">
-          <h2 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight mb-6">
-            Trusted by global leaders
+        <div className="text-center max-w-3xl mx-auto mb-16">
+          <span className="inline-block px-4 py-1.5 rounded-full bg-brand-primary/10 border border-brand-primary/20 text-brand-primary text-xs font-black uppercase tracking-widest mb-4">
+            Trust &amp; Credibility
+          </span>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 tracking-tight mb-5">
+            {credibilitySection.heading}
           </h2>
-          <p className="text-xl text-gray-500 leading-relaxed font-medium">
-            InsightMatrix solutions help the world{"'"}s most recognized brands, media owners and
-            agencies <span className="text-brand-primary"> research reality</span>, using the
-            biggest, most connected proprietary panel.
+          <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-medium">
+            {credibilitySection.sub}
           </p>
         </div>
 
-        {/* 9 Card Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Card 1: Havas Case Study */}
-          <Card
-            type="case-study"
-            logoText="HAVAS"
-            logoColor="text-brand-primary"
-            content="InsightMatrix has a global reach and connected data capabilities which has enabled us to integrate their data at a respondent level into our platform."
-            author="Dan Hagen"
-            authorTitle="Global Chief Data & Technology Officer, Havas Media Network"
-            className="bg-white"
-          />
+        {/* Structured Case Study Showcase (No fake logos/testimonials) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
+          {credibilitySection.caseStudies.map((cs, idx) => (
+            <div
+              key={idx}
+              className="group rounded-[2rem] bg-white p-7 sm:p-8 border border-slate-100 shadow-sm hover:shadow-2xl hover:shadow-brand-primary/10 hover:border-brand-primary/30 transition-all duration-300 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-5">
+                  <span className="text-[11px] font-black uppercase tracking-widest text-brand-primary bg-brand-subtle px-3 py-1 rounded-full">
+                    {cs.industry}
+                  </span>
+                  <span className="text-xs font-bold text-slate-400">Case Brief 0{idx + 1}</span>
+                </div>
 
-          {/* Card 2: Testimonial Lisa */}
-          <Card
-            type="testimonial"
-            author="Lisa"
-            authorTitle="Member of the Panel (US)"
-            content="InsightMatrix surveys are interesting and informative. I have been a member for years and I enjoy participating in each survey that is conducted. Redeeming points is great!"
-            rating={5}
-            className="bg-white"
-          />
+                <div className="space-y-4 text-sm">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      <Target className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>Research Objective</span>
+                    </div>
+                    <p className="font-bold text-gray-900 leading-snug">{cs.researchObjective}</p>
+                  </div>
 
-          {/* Card 3: Cambridge Partnership */}
-          <Card
-            type="partnership"
-            logoText="CAMBRIDGE"
-            title="The Center for Public Opinion Research"
-            content="A joint research centre run by InsightMatrix and the University of Cambridge, promoting in-depth collaboration between pollsters and academic experts."
-            className="bg-white"
-          />
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      <Users className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>Target Audience</span>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600">{cs.targetAudience}</p>
+                  </div>
 
-          {/* Card 4: TikTok Logo/Partner */}
-          <Card
-            type="logo"
-            logoText="TikTok"
-            logoColor="text-brand-dark"
-            subtitle="Engaging Young Audiences"
-            className="bg-white"
-          />
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      <Globe className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>Markets Covered</span>
+                    </div>
+                    <p className="text-xs font-semibold text-slate-600">{cs.marketsCovered}</p>
+                  </div>
 
-          {/* Card 5: Coca Cola Case Study */}
-          <Card
-            type="case-study"
-            logoText="Coca-Cola"
-            logoColor="text-brand-primary"
-            content="The real-time tracking of consumer sentiment allows us to adjust our marketing strategies in days, not months. The depth of insight is unparalleled."
-            author="Sarah Chen"
-            authorTitle="VP of Global Insights, Coca-Cola"
-            className="bg-white"
-          />
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1">
+                      <Layers className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>Execution Approach</span>
+                    </div>
+                    <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                      {cs.executionApproach}
+                    </p>
+                  </div>
 
-          {/* Card 6: Netflix Partnership */}
-          <Card
-            type="partnership"
-            logoText="NETFLIX"
-            title="Entertainment Preference Insights"
-            content="Collaborating on deep-dive studies to understand emerging viewing habits across 120+ international markets using proprietary demographic data."
-            className="bg-white"
-          />
+                  <div className="p-3.5 rounded-2xl bg-[#f8faff] border border-blue-100/60">
+                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-brand-primary mb-1">
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span>Project Deliverable</span>
+                    </div>
+                    <p className="text-xs font-bold text-gray-800">{cs.outcomeDeliverable}</p>
+                  </div>
+                </div>
+              </div>
 
-          {/* Card 7: Testimonial James */}
-          <Card
-            type="testimonial"
-            author="James"
-            authorTitle="Power User (UK)"
-            content="I've used many survey apps but InsightMatrix is on another level. The UI is slick and the payouts are instant. Feel like my voice actually matters here."
-            rating={5}
-            className="bg-white"
-          />
+              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                <Link
+                  href={`/services/${cs.slug}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-black text-brand-primary hover:gap-2.5 transition-all"
+                >
+                  <span>Related Service Capabilities</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
 
-          {/* Card 8: WEF Partnership */}
-          <Card
-            type="partnership"
-            logoText="WEF"
-            title="Global Risks Report Data"
-            content="Providing crucial socio-economic data points and public opinion trends for the annual Global Risks Report produced by the World Economic Forum."
-            className="bg-white"
-          />
-
-          {/* Card 9: Google Logo/Partner */}
-          <Card
-            type="logo"
-            logoText="Google"
-            logoColor="text-gray-900"
-            subtitle="Cloud Insight Integration"
-            className="bg-white"
-          />
+        <div className="mt-12 text-center">
+          <Link
+            href="/research"
+            className="inline-flex items-center gap-2 text-sm font-black text-brand-primary hover:text-brand-hover transition-colors"
+          >
+            <span>Explore Research Knowledge &amp; Insights</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </div>
     </section>

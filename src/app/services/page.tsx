@@ -32,6 +32,7 @@ import {
   getServicePreviewItems,
   isIndustryService,
 } from "@/constants/services-utils";
+import { SERVICES_PAGE_DATA } from "@/constants/site-content";
 import { listPublicServices } from "@/services/services-cms/services-cms-api";
 import { queryKeys } from "@/services/queries/queryKeys";
 
@@ -191,21 +192,20 @@ export default function ServicesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center lg:text-left">
           <div className="max-w-3xl">
             <span className="inline-block px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-black uppercase tracking-widest text-white mb-6">
-              Global Research Services
+              Our Services
             </span>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight mb-6 drop-shadow-sm">
-              Comprehensive Research & Data Collection Solutions
+              {SERVICES_PAGE_DATA.heading}
             </h1>
             <p className="text-lg sm:text-xl text-white/90 leading-relaxed font-medium mb-10 drop-shadow-sm">
-              End-to-end quantitative, qualitative, B2B, consumer, healthcare, and survey operations
-              delivered with rigorous quality standards worldwide.
+              {SERVICES_PAGE_DATA.subtitle}
             </p>
             <div className="flex flex-wrap gap-4 justify-center lg:justify-start">
               <Link
-                href="/contact"
-                className="px-8 py-4 bg-white text-brand-primary font-black rounded-full hover:bg-gray-50 shadow-xl transition-all hover:scale-105 active:scale-95"
+                href="/request-feasibility"
+                className="px-8 py-4 bg-white text-brand-primary font-black rounded-full hover:bg-gray-50 shadow-xl transition-all hover:scale-[1.02] active:scale-95"
               >
-                Request a Custom Proposal
+                Request Project Feasibility →
               </Link>
               <a
                 href="#services-catalog"
@@ -253,18 +253,52 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          {SERVICES_PAGE_DATA.pillars.map((pillar) => (
+            <div
+              key={pillar.id}
+              className="rounded-[2rem] border border-slate-100 bg-[#f8faff] p-6 flex flex-col justify-between hover:border-brand-primary/30 transition-all"
+            >
+              <div>
+                <h2 className="text-base font-black text-gray-900 mb-2">{pillar.title}</h2>
+                <p className="text-xs font-medium text-slate-600 leading-relaxed">
+                  {pillar.description}
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-blue-100/70 flex items-center justify-between gap-2">
+                <Link
+                  href={pillar.href}
+                  className="text-xs font-black text-brand-primary hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Explore Category</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(pillar.tab)}
+                  className="text-[11px] font-bold text-slate-500 hover:text-brand-primary"
+                >
+                  Filter list
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="flex items-center justify-between mb-12">
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
               Showing {filteredServices.length} Solutions
             </h2>
             <p className="text-sm font-medium text-slate-500 mt-1">
-              Select any capability to explore methodology, audiences, and delivery process.
+              Select any service to explore audiences, methodology, and execution scope.
             </p>
           </div>
           <span className="text-xs font-black uppercase tracking-wider text-brand-primary bg-brand-subtle px-3 py-1.5 rounded-full border border-brand-light/30">
-            100% Quality Guaranteed
+            Quality-Focused Execution
           </span>
         </div>
 
@@ -331,32 +365,24 @@ export default function ServicesPage() {
         )}
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-28">
-        <div className="p-8 sm:p-12 rounded-[2.5rem] bg-gradient-to-r from-brand-dark via-brand-accent1 to-brand-dark text-white grid grid-cols-2 md:grid-cols-4 gap-8 text-center shadow-2xl shadow-brand-dark/20">
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-white mb-1">80+</div>
-            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              Global Markets
-            </div>
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
+        <div className="p-8 sm:p-12 rounded-[2.5rem] bg-gradient-to-r from-brand-dark via-brand-accent1 to-brand-dark text-white flex flex-col lg:flex-row items-center justify-between gap-6 shadow-2xl shadow-brand-dark/20">
+          <div className="max-w-2xl text-center lg:text-left">
+            <h2 className="text-2xl sm:text-3xl font-black text-white mb-2">
+              Need Custom Sample, Fieldwork, or Multi-Service Support?
+            </h2>
+            <p className="text-sm sm:text-base text-slate-300 font-medium">
+              Share your target markets, audience profile, and methodology notes for feasibility
+              assessment.
+            </p>
           </div>
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-white mb-1">99.8%</div>
-            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              Data Accuracy
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-white mb-1">500+</div>
-            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              Daily Projects
-            </div>
-          </div>
-          <div>
-            <div className="text-3xl sm:text-4xl font-black text-white mb-1">24/7</div>
-            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-              Field Support
-            </div>
-          </div>
+          <Link
+            href="/request-feasibility"
+            className="shrink-0 inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white text-brand-deep font-black text-sm hover:bg-slate-100 shadow-xl transition-all"
+          >
+            <span>Request Project Feasibility</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </section>
     </div>
